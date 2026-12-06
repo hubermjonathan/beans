@@ -1,0 +1,25 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  "@effect/platform-node": 4.2.0
+  "@effect/vitest": 4.2.0
+  "@types/node": 24.12.4
+  effect: 4.2.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
+
+overrides:
+  # @effect/vitest imports vitest. The patch below points it at vite-plus/test instead.
+  "@effect/vitest>vitest": "-"
+  vite: "catalog:"
+  vite-plus: "catalog:"
+
+packageExtensions:
+  "@effect/vitest@*":
+    dependencies:
+      vite-plus: "catalog:"
+
+patchedDependencies:
+  "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
