@@ -7,7 +7,8 @@
     "fmt:check": "vp fmt --check",
     "lint": "vp lint --report-unused-disable-directives",
     "test": "vp run -r test",
-    "typecheck": "vp run -r typecheck"
+    "typecheck": "vp run -r typecheck",
+    "beans": "node apps/host/src/bin.ts"
   },
   "devDependencies": {
     "@effect/tsgo": "0.67.1",

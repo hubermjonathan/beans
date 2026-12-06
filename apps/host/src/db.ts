@@ -1,0 +1,45 @@
+import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
+import { Effect, FileSystem, Layer } from "effect";
+import { SqlClient } from "effect/sql";
+import { beansHome } from "./config.ts";
+
+const migrations = SqliteMigrator.fromRecord({
+  "0001_init": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = sql.literal("(strftime('%Y-%m-%dT%H:%M:%fZ'))");
+    yield* sql`CREATE TABLE beans (
+      name TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL DEFAULT ${now}
+    )`;
+    yield* sql`CREATE TABLE chats (
+      id TEXT PRIMARY KEY,
+      bean TEXT NOT NULL REFERENCES beans (name),
+      session_id TEXT,
+      created_at TEXT NOT NULL DEFAULT ${now}
+    )`;
+    yield* sql`CREATE TABLE messages (
+      id INTEGER PRIMARY KEY,
+      chat_id TEXT NOT NULL REFERENCES chats (id),
+      role TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT ${now}
+    )`;
+    yield* sql`CREATE TABLE turn_events (
+      id INTEGER PRIMARY KEY,
+      message_id INTEGER NOT NULL REFERENCES messages (id),
+      type TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT ${now}
+    )`;
+  }),
+});
+
+export const Database = Layer.unwrap(
+  Effect.gen(function* () {
+    const home = yield* beansHome;
+    yield* (yield* FileSystem.FileSystem).makeDirectory(home, { recursive: true });
+    return SqliteMigrator.layer({ loader: migrations }).pipe(
+      Layer.provideMerge(SqliteClient.layer({ filename: `${home}/beans.db` })),
+    );
+  }),
+);

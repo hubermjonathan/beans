@@ -4,16 +4,27 @@ Beans runs personal agents, called beans, on Macs you already own, with your own
 
 Beans follows the design of [T3 Code](https://github.com/pingdotgg/t3code): one host per machine owns execution, and thin clients connect to it from anywhere.
 
-**Status:** early development. Nothing runs yet.
+**Status:** early development. One bean answers from the CLI.
 
 ## Development
 
-You need Node 26 and pnpm.
+You need Node 26, pnpm, and colima.
 
 ```sh
 pnpm install
 pnpm test
 ```
+
+To talk to a bean, start the host in one terminal and use the CLI in another:
+
+```sh
+pnpm beans up                       # starts the `beans` colima VM, builds the bean image, and serves on localhost:7171
+pnpm beans bean create dev
+pnpm beans sign-in dev              # runs `claude auth login` in the bean's container
+pnpm beans chat send dev "hello"
+```
+
+`scripts/smoke.sh` runs that whole path against the real VM and asks you for one sign-in.
 
 ## License
 
