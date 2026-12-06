@@ -1,0 +1,11 @@
+Beans copies some files from T3 Code (https://github.com/pingdotgg/t3code),
+Copyright (c) 2026 T3 Tools Inc., under the MIT License.
+
+Each copied file is listed below with its path in T3 Code and the commit it was
+copied from. Files that were changed after copying say so.
+
+tsconfig.base.json     tsconfig.base.json     400ee5fe05dc9073db236082dce93917669631a6
+tsconfig.effect.json   tsconfig.effect.json   400ee5fe05dc9073db236082dce93917669631a6
+vite.config.ts         vite.config.ts         400ee5fe05dc9073db236082dce93917669631a6  (reduced to the format, lint, and test settings Beans uses)
+patches/@effect__vitest@4.2.0.patch   patches/@effect__vitest@4.2.0.patch   400ee5fe05dc9073db236082dce93917669631a6
+pnpm-workspace.yaml    pnpm-workspace.yaml    400ee5fe05dc9073db236082dce93917669631a6  (reduced to the entries Beans uses)

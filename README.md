@@ -6,6 +6,15 @@ Beans follows the design of [T3 Code](https://github.com/pingdotgg/t3code): one 
 
 **Status:** early development. Nothing runs yet.
 
+## Development
+
+You need Node 26 and pnpm.
+
+```sh
+pnpm install
+pnpm test
+```
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Some files are copied from T3 Code, which is also MIT, and [NOTICE](NOTICE) lists them.
