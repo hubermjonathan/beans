@@ -15,7 +15,7 @@ Every RPC needs `authorization: Bearer <token>` from a paired device. The host w
 - **Pairing:** `beans device code` prints a 12-character code. `POST /pair` with `{"code": "<code>", "label": "probe"}` returns a token once, for the code in any letter case. The same code again, a wrong code, and a code older than 10 minutes each get 401. A body without both fields gets 400.
 - **Removal:** `beans device remove <id>` signs the device out at once, even on a socket that's already open. Show it with the removed device's token in a folder's `cli-token`.
 - **Storage:** `devices.token_hash` holds each token's SHA-256, never the token. `cli-token` has mode 600.
-- **Expiry:** `devices.test.ts` moves the test clock past a code's 10 minutes. To show the test catches a change, set `codeLifetime` to 11 minutes in a throwaway copy and watch the test fail.
+- **Expiry:** `devices.test.ts` moves the test clock 10 minutes ahead, and a code is already rejected at exactly 10 minutes. To show the test catches a change, set `codeLifetime` to 11 minutes in a throwaway copy and watch the test fail.
 
 ## Traps
 
