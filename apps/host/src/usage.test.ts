@@ -62,4 +62,21 @@ describe("usage", () => {
         expect(yield* Effect.flip(chats.send("budget", "hello", false))).toBeInstanceOf(BeanAsleep);
       }).pipe(Effect.provide(TestChats)),
   );
+
+  it.effect("charges each rise in weekly use once when a reading is stale", () =>
+    Effect.gen(function* () {
+      const beans = yield* Beans;
+      const sql = yield* SqlClient.SqlClient;
+      yield* beans.create({ name: "steady" });
+      const chat = yield* beans.chat("steady");
+      const turn = (start: string, end: string, before: number, after: number) => sql`
+        INSERT INTO turns (chat_id, provider, started_at, ended_at, used_before, used_after, resets_at, cost)
+        VALUES (${chat.id}, 'claude', ${start}, ${end}, ${before}, ${after}, ${resets}, 1)
+      `;
+      yield* turn("2998-12-28T10:00:00.000Z", "2998-12-28T10:01:00.000Z", 36.8, 37);
+      yield* turn("2998-12-28T10:02:00.000Z", "2998-12-28T10:03:00.000Z", 36.8, 37);
+      yield* turn("2998-12-28T10:04:00.000Z", "2998-12-28T10:05:00.000Z", 36.8, 37.5);
+      expect((yield* beans.share("steady")).share).toBeCloseTo(0.7);
+    }).pipe(Effect.provide(TestChats)),
+  );
 });
