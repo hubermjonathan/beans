@@ -20,7 +20,7 @@ Run `scripts/smoke.sh` after any change in this area. It starts a host, signs in
 - **Idle stop:** the host stops a chat's container after 30 idle minutes. A container is busy while `docker top` shows more than its two idle processes. `docker exec --detach <container> sleep 600` makes it busy without a turn.
 - **Image:** the host builds `images/bean` when it starts. `docker run --rm beans/bean claude --version` shows the version a bump installed.
 - **Sign-in:** `beans sign-in <bean>` says the bean is signed in when it is. Otherwise it runs `claude auth login` in the container, which needs a person.
-- **Usage:** `beans usage <bean>` prints `fiveHour` and `sevenDay`, each with a `utilization` number.
+- **Usage:** `beans usage <bean>` prints `fiveHour` and `sevenDay`. Each is a window with `utilization` and `resetsAt`, or null when the account reports none.
 
 ## Traps
 
