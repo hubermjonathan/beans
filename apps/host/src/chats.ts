@@ -26,6 +26,8 @@ const saveMemory =
 
 const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
+type Role = "user" | "routine" | "host";
+
 interface Live {
   readonly input: Queue.Queue<string, Cause.Done>;
   readonly reply: Deferred.Deferred<string, BeanFailed>;
@@ -39,6 +41,7 @@ export class Chats extends Context.Service<
       text: string,
       queue: boolean,
     ): Effect.Effect<string, BeanNotFound | BeanFailed>;
+    runRoutine(bean: string, prompt: string): Effect.Effect<string, BeanNotFound | BeanFailed>;
   }
 >()("@beans/host/chats") {
   static readonly layer = Layer.effect(
@@ -55,7 +58,7 @@ export class Chats extends Context.Service<
         return lock;
       };
 
-      const addMessage = (chatId: string, role: "user" | "bean" | "host", text: string) =>
+      const addMessage = (chatId: string, role: Role | "bean", text: string) =>
         sql<{ id: number }>`
           INSERT INTO messages (chat_id, role, text) VALUES (${chatId}, ${role}, ${text}) RETURNING id
         `.pipe(
@@ -63,11 +66,7 @@ export class Chats extends Context.Service<
           Effect.orDie,
         );
 
-      const turn = Effect.fn("Chats.turn")(function* (
-        chat: Chat,
-        role: "user" | "host",
-        text: string,
-      ) {
+      const turn = Effect.fn("Chats.turn")(function* (chat: Chat, role: Role, text: string) {
         const messageId = yield* addMessage(chat.id, role, text);
         const [row] = yield* sql<{ sessionId: string | null }>`
           SELECT session_id AS sessionId FROM chats WHERE id = ${chat.id}
@@ -78,7 +77,7 @@ export class Chats extends Context.Service<
           reply: yield* Deferred.make<string, BeanFailed>(),
         };
         yield* Queue.offer(current.input, text);
-        if (role === "user") live.set(chat.id, current);
+        if (role !== "host") live.set(chat.id, current);
         const result = yield* runTurn(
           containers.spawnClaude(chat.id),
           chat.bean,
@@ -116,7 +115,7 @@ export class Chats extends Context.Service<
             last_turn_at = strftime('%Y-%m-%dT%H:%M:%fZ')
           WHERE id = ${chat.id}
         `.pipe(Effect.orDie);
-        yield* addMessage(chat.id, role === "user" ? "bean" : "host", result.reply);
+        yield* addMessage(chat.id, role === "host" ? "host" : "bean", result.reply);
         return result.reply;
       });
 
@@ -156,6 +155,14 @@ export class Chats extends Context.Service<
         Effect.forkScoped,
       );
 
+      const queued = (chat: Chat, role: Role, text: string) =>
+        lockOf(chat.id).withPermits(1)(
+          Effect.gen(function* () {
+            if ((yield* contextOf(chat.id)) > compactBeforeTurnAbove) yield* compact(chat);
+            return yield* turn(chat, role, text);
+          }),
+        );
+
       return Chats.of({
         send: Effect.fn("Chats.send")(function* (bean: string, text: string, queue: boolean) {
           const chat = yield* beans.chat(bean);
@@ -164,12 +171,11 @@ export class Chats extends Context.Service<
             yield* addMessage(chat.id, "user", text);
             return yield* Deferred.await(running.reply);
           }
-          return yield* lockOf(chat.id).withPermits(1)(
-            Effect.gen(function* () {
-              if ((yield* contextOf(chat.id)) > compactBeforeTurnAbove) yield* compact(chat);
-              return yield* turn(chat, "user", text);
-            }),
-          );
+          return yield* queued(chat, "user", text);
+        }),
+
+        runRoutine: Effect.fn("Chats.runRoutine")(function* (bean: string, prompt: string) {
+          return yield* queued(yield* beans.chat(bean), "routine", prompt);
         }),
       });
     }),

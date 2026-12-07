@@ -58,6 +58,16 @@ const migrations = SqliteMigrator.fromRecord({
     yield* sql`ALTER TABLE chats ADD COLUMN context_tokens INTEGER NOT NULL DEFAULT 0`;
     yield* sql`ALTER TABLE chats ADD COLUMN last_turn_at TEXT`;
   }),
+  "0005_routines": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE routines (
+      id TEXT PRIMARY KEY,
+      chat_id TEXT NOT NULL REFERENCES chats (id),
+      schedule TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+    )`;
+  }),
 });
 
 export const Database = Layer.unwrap(

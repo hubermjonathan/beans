@@ -1,4 +1,5 @@
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { containerName, Containers } from "./containers.ts";
 
 export const TestHome = Layer.unwrap(
   Effect.gen(function* () {
@@ -6,3 +7,11 @@ export const TestHome = Layer.unwrap(
     return ConfigProvider.layer(ConfigProvider.fromUnknown({ BEANS_HOME: home }));
   }),
 );
+
+export const NoContainers = Layer.succeed(Containers)({
+  ensure: Effect.fn("NoContainers.ensure")((chat) => Effect.succeed(containerName(chat.id))),
+  stop: Effect.fn("NoContainers.stop")(() => Effect.void),
+  spawnClaude: () => {
+    throw new Error("Unit tests don't run claude");
+  },
+});

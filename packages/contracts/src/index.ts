@@ -1,4 +1,4 @@
-import { Context, Schema, Struct } from "effect";
+import { Context, Cron, Result, Schema, Struct } from "effect";
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc";
 
 export const BeanName = Schema.String.pipe(
@@ -120,6 +120,32 @@ export class DeviceNotFound extends Schema.TaggedError<DeviceNotFound>()("Device
   }
 }
 
+export const CronSchedule = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (schedule: string) =>
+        Result.isSuccess(Cron.parse(schedule)) ||
+        "Use a cron schedule in the host's time zone, such as `0 8 * * *` for 8:00 every day",
+    ),
+  ),
+);
+
+export class Routine extends Schema.Class<Routine>("Routine")({
+  id: Schema.String,
+  bean: Schema.String,
+  schedule: Schema.String,
+  prompt: Schema.String,
+  createdAt: Schema.String,
+}) {}
+
+export class RoutineNotFound extends Schema.TaggedError<RoutineNotFound>()("RoutineNotFound", {
+  id: Schema.String,
+}) {
+  override get message() {
+    return `There's no routine with the ID ${this.id}`;
+  }
+}
+
 export class Operation extends Context.Service<
   Operation,
   { readonly cli: string; readonly description: string }
@@ -183,5 +209,22 @@ export class BeansRpcs extends RpcGroup.make(
   Rpc.make("RemoveDevice", { payload: { id: Schema.String }, error: DeviceNotFound }).annotate(
     Operation,
     { cli: "device remove", description: "Unpair a device, which signs it out at once" },
+  ),
+  Rpc.make("CreateRoutine", {
+    payload: { bean: Schema.String, schedule: CronSchedule, prompt: Schema.String },
+    success: Routine,
+    error: BeanNotFound,
+  }).annotate(Operation, {
+    cli: "routine create",
+    description: "Schedule a prompt that the bean runs in your chat, on a cron schedule",
+  }),
+  Rpc.make("ListRoutines", {
+    payload: { bean: Schema.String },
+    success: Schema.Array(Routine),
+    error: BeanNotFound,
+  }).annotate(Operation, { cli: "routine list", description: "List a bean's routines" }),
+  Rpc.make("DeleteRoutine", { payload: { id: Schema.String }, error: RoutineNotFound }).annotate(
+    Operation,
+    { cli: "routine delete", description: "Delete a routine" },
   ),
 ).middleware(Authentication) {}
