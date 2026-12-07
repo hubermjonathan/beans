@@ -50,11 +50,14 @@ const weekly = (session: Query) =>
       session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
     catch: failure,
   }).pipe(
-    Effect.map(({ rate_limits }) => {
+    Effect.map(({ rate_limits, session: spent }) => {
       const week = rate_limits?.seven_day;
       const used = week?.utilization_precise ?? week?.utilization;
-      return used == null || !week?.resets_at ? null : { used, resetsAt: week.resets_at };
+      return used == null || !week?.resets_at
+        ? null
+        : { used, resetsAt: week.resets_at, spent: spent.total_cost_usd };
     }),
+    Effect.orElseSucceed(() => null),
   );
 
 export const runTurn = Effect.fn("runTurn")(function* (
@@ -88,7 +91,6 @@ export const runTurn = Effect.fn("runTurn")(function* (
   const before = yield* weekly(turn);
   yield* Queue.offer(input, first);
   let after = before;
-  let cost = 0;
   let contextTokens: number | undefined;
   const result = yield* Stream.fromAsyncIterable(turn, failure).pipe(
     Stream.tap(record),
@@ -98,9 +100,8 @@ export const runTurn = Effect.fn("runTurn")(function* (
       }),
     ),
     Stream.filter((message) => message.type === "result"),
-    Stream.tap((result) =>
+    Stream.tap(() =>
       Effect.gen(function* () {
-        cost += result.total_cost_usd;
         after = yield* weekly(turn);
         yield* Queue.end(input);
       }),
@@ -120,7 +121,12 @@ export const runTurn = Effect.fn("runTurn")(function* (
     contextTokens,
     usage:
       before && after
-        ? { before: before.used, after: after.used, resetsAt: after.resetsAt, cost }
+        ? {
+            before: before.used,
+            after: after.used,
+            resetsAt: after.resetsAt,
+            cost: after.spent - before.spent,
+          }
         : null,
   };
 }, Effect.scoped);

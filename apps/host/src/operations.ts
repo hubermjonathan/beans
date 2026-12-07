@@ -72,12 +72,19 @@ const call = (op: Op, payload: Payload) =>
     ]!(payload),
   );
 
-const parameter = (name: string, schema: Codec) =>
-  !schema.ast.context?.isOptional
-    ? Argument.String(name).pipe(Argument.withSchema(schema))
-    : SchemaAST.isBoolean(schema.ast)
-      ? Flag.Boolean(name).pipe(Flag.withDefault(false))
-      : Flag.String(name).pipe(Flag.withSchema(schema), Flag.optional);
+const parameter = (name: string, schema: Codec) => {
+  const number = SchemaAST.isNumber(schema.ast);
+  if (!schema.ast.context?.isOptional) {
+    return (number ? Argument.Finite(name) : Argument.String(name)).pipe(
+      Argument.withSchema(schema),
+    );
+  }
+  if (SchemaAST.isBoolean(schema.ast)) return Flag.Boolean(name).pipe(Flag.withDefault(false));
+  return (number ? Flag.Finite(name) : Flag.String(name)).pipe(
+    Flag.withSchema(schema),
+    Flag.optional,
+  );
+};
 
 const print = (op: Op, value: unknown) =>
   value === undefined

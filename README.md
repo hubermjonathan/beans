@@ -25,7 +25,7 @@ pnpm beans chat send dev "hello"
 pnpm beans bean update dev --effort high
 ```
 
-Each bean has a `cap`: the share of the account's weekly limit it may use, from 1 to 100 percent. The host charges each turn's rise in weekly use to the beans whose turns on the same provider overlapped it, split by their cost. A bean at its cap sleeps until the week resets. `pnpm beans usage dev` shows its share and cap.
+Each bean has a `cap`: the share of the account's weekly limit it may use, from 1 to 100 percent. The host records the account's weekly use before and after each turn. A bean is charged the rise during each of its turns. When turns on the same provider overlap, each is charged only its share of its rise, in proportion to its cost among the overlapping turns. A bean at its cap sleeps until the week resets. `pnpm beans usage dev` shows its share and cap.
 
 Every operation is also an MCP tool. To let an agent such as Claude Code use them, add `beans mcp` as a stdio MCP server.
 
