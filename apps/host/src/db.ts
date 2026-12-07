@@ -41,6 +41,15 @@ const migrations = SqliteMigrator.fromRecord({
     yield* sql`ALTER TABLE beans ADD COLUMN model TEXT NOT NULL DEFAULT 'default'`;
     yield* sql`ALTER TABLE beans ADD COLUMN effort TEXT NOT NULL DEFAULT 'default'`;
   }),
+  "0003_devices": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE devices (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+    )`;
+  }),
 });
 
 export const Database = Layer.unwrap(

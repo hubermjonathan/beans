@@ -1,10 +1,11 @@
 import { NodeSocket } from "@effect/platform-node";
-import { BeansRpcs, Operation } from "@beans/contracts";
-import { Console, Context, Effect, Layer, Option, Schema } from "effect";
+import { Authentication, BeanFailed, BeansRpcs, Operation } from "@beans/contracts";
+import { Console, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { Argument, Command, Flag } from "effect/cli";
-import { type Rpc, RpcClient, RpcSerialization } from "effect/rpc";
-import { hostPort } from "./config.ts";
+import { Headers } from "effect/http";
+import { type Rpc, RpcClient, RpcMiddleware, RpcSerialization } from "effect/rpc";
+import { cliTokenFile, hostPort } from "./config.ts";
 
 const Protocol = Layer.unwrap(
   Effect.map(hostPort, (port) =>
@@ -17,17 +18,40 @@ const Protocol = Layer.unwrap(
   ),
 );
 
+const Authenticated = RpcMiddleware.layerClient(
+  Authentication,
+  Effect.gen(function* () {
+    const file = yield* cliTokenFile;
+    const token = (yield* (yield* FileSystem.FileSystem)
+      .readFileString(file)
+      .pipe(
+        Effect.mapError(
+          () =>
+            new BeanFailed({ message: `${file} is missing. Start the host with \`beans up\`.` }),
+        ),
+      )).trim();
+    return ({ request, next }) =>
+      next({
+        ...request,
+        headers: Headers.set(request.headers, "authorization", `Bearer ${token}`),
+      });
+  }),
+);
+
 const client = RpcClient.make(BeansRpcs);
 
 export const withHost = <A, E>(use: (host: Effect.Success<typeof client>) => Effect.Effect<A, E>) =>
-  client.pipe(Effect.flatMap(use), Effect.scoped, Effect.provide(Protocol));
+  client.pipe(Effect.flatMap(use), Effect.scoped, Effect.provide([Protocol, Authenticated]));
 
 type Payload = Readonly<Record<string, unknown>>;
 type Codec = Schema.Codec<unknown, unknown>;
 
 export const operations = Array.from(
   BeansRpcs.requests,
-  ([tag, rpc]: [string, Rpc.AnyWithProps]) => ({
+  ([tag, rpc]: [
+    string,
+    Pick<Rpc.AnyWithProps, "payloadSchema" | "successSchema" | "errorSchema" | "annotations">,
+  ]) => ({
     tag,
     fields: ("fields" in rpc.payloadSchema ? rpc.payloadSchema.fields : {}) as Record<
       string,
@@ -54,11 +78,13 @@ const parameter = (name: string, schema: Codec) =>
     : Argument.String(name).pipe(Argument.withSchema(schema));
 
 const print = (op: Op, value: unknown) =>
-  typeof value === "string"
-    ? Console.log(value)
-    : Schema.encodeEffect(Schema.fromJsonString(op.success, { space: 2 }))(value).pipe(
-        Effect.flatMap(Console.log),
-      );
+  value === undefined
+    ? Effect.void
+    : typeof value === "string"
+      ? Console.log(value)
+      : Schema.encodeEffect(Schema.fromJsonString(op.success, { space: 2 }))(value).pipe(
+          Effect.flatMap(Console.log),
+        );
 
 const command = (op: Op) =>
   Command.make(

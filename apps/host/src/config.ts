@@ -5,6 +5,8 @@ export const beansHome = Config.String("BEANS_HOME").pipe(
   Config.withDefault(`${NodeOS.homedir()}/.beans`),
 );
 
+export const cliTokenFile = beansHome.pipe(Config.map((home) => `${home}/cli-token`));
+
 export const hostPort = Config.Port("BEANS_PORT").pipe(Config.withDefault(7171));
 
 export const colimaProfile = Config.String("BEANS_COLIMA_PROFILE").pipe(

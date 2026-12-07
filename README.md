@@ -27,6 +27,8 @@ pnpm beans bean update dev --effort high
 
 Every operation is also an MCP tool. To let an agent such as Claude Code use them, add `beans mcp` as a stdio MCP server.
 
+Every call to the host needs a paired device's token. The host writes one for the CLI to `~/.beans/cli-token`. To pair another device, run `pnpm beans device code`, and have the device send that code to `POST /pair` within 10 minutes. The response holds the device's token. `pnpm beans device remove <id>` signs a device out.
+
 `scripts/smoke.sh` runs that whole path against the real VM and asks you for one sign-in.
 
 ## License
