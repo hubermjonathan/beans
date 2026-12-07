@@ -10,6 +10,7 @@ export const TestHome = Layer.unwrap(
 
 export const NoContainers = Layer.succeed(Containers)({
   ensure: Effect.fn("NoContainers.ensure")((chat) => Effect.succeed(containerName(chat.id))),
+  stop: () => Effect.void,
   spawnClaude: () => {
     throw new Error("Unit tests don't run claude");
   },

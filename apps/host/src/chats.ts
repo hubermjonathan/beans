@@ -93,7 +93,13 @@ export class Chats extends Context.Service<
           Effect.timeoutOrElse({
             duration: turnLimit,
             orElse: () =>
-              Effect.fail(new BeanFailed({ message: "The turn stopped after 30 minutes" })),
+              containers
+                .stop(chat.id)
+                .pipe(
+                  Effect.andThen(
+                    Effect.fail(new BeanFailed({ message: "The turn stopped after 30 minutes" })),
+                  ),
+                ),
           }),
           Effect.onExit((exit) =>
             Deferred.done(

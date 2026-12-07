@@ -22,6 +22,7 @@ export class Containers extends Context.Service<
       readonly beanId: string;
     }): Effect.Effect<string, BeanFailed>;
     spawnClaude(chatId: string): (options: SpawnOptions) => SpawnedProcess;
+    stop(chatId: string): Effect.Effect<void, BeanFailed>;
   }
 >()("@beans/host/containers") {
   static readonly layer = Layer.effect(
@@ -120,6 +121,10 @@ export class Containers extends Context.Service<
           }
           return name;
         }),
+        stop: Effect.fn("Containers.stop")((chatId: string) =>
+          docker("stop", "--time=1", containerName(chatId)).pipe(Effect.asVoid),
+        ),
+
         spawnClaude: (chatId) => (options) => {
           const names = Object.keys(options.env).filter((name) => options.env[name] !== undefined);
           return NodeChildProcess.spawn(
