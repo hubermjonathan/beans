@@ -4,9 +4,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 import { Chats } from "./chats.ts";
 import { beansHome } from "./config.ts";
-import { containerName, Containers, sharedVolume } from "./containers.ts";
+import { containerName, Containers, loginsAndCaches, sharedVolume } from "./containers.ts";
 
 const keptBackups = 14;
+const backupDay = /^\d{4}-\d{2}-\d{2}$/;
 
 const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
@@ -39,7 +40,11 @@ export class Lifecycle extends Context.Service<
       const home = yield* beansHome;
 
       const stamp = DateTime.now.pipe(
-        Effect.map((now) => DateTime.formatIso(now).slice(0, 19).replaceAll(":", "-")),
+        Effect.map((now) =>
+          DateTime.formatIsoZoned(DateTime.setZone(now, DateTime.zoneMakeLocal()))
+            .slice(0, 19)
+            .replaceAll(":", "-"),
+        ),
       );
 
       const remove = Effect.fn("Lifecycle.remove")(function* (bean: string) {
@@ -54,8 +59,12 @@ export class Lifecycle extends Context.Service<
               ORDER BY id
             `;
             yield* fs.writeFileString(`${chatFolder}/messages.json`, yield* toJson(messages));
-            yield* containers.copyVolume(containerName(chat.id), `${chatFolder}/files`);
-            yield* containers.copyVolume(sharedVolume(chat.beanId), `${archive}/shared`);
+            yield* containers.copyVolume(
+              containerName(chat.id),
+              `${chatFolder}/files`,
+              loginsAndCaches,
+            );
+            yield* containers.copyVolume(sharedVolume(chat.beanId), `${archive}/shared`, []);
             yield* spawner.exitCode(ChildProcess.make("chmod", ["-R", "a-w", archive]));
             yield* containers.remove([containerName(chat.id), sharedVolume(chat.beanId)]);
             yield* sql.withTransaction(
@@ -78,20 +87,30 @@ export class Lifecycle extends Context.Service<
       const backup = Effect.gen(function* () {
         const backups = `${home}/backups`;
         const path = `${backups}/${(yield* stamp).slice(0, 10)}`;
+        const partial = `${path}.partial`;
+        yield* fs.remove(partial, { recursive: true }).pipe(Effect.ignore);
+        yield* Effect.gen(function* () {
+          yield* fs.makeDirectory(`${partial}/volumes`, { recursive: true });
+          yield* sql`VACUUM INTO ${`${partial}/beans.db`}`;
+          const chats = yield* sql<{ chatId: string; beanId: string }>`
+            SELECT chats.id AS chatId, beans.id AS beanId FROM chats JOIN beans ON beans.name = chats.bean
+          `;
+          const volumes = new Map(
+            chats.flatMap(({ chatId, beanId }) => [
+              [containerName(chatId), loginsAndCaches],
+              [sharedVolume(beanId), []],
+            ]),
+          );
+          for (const [volume, leaveOut] of volumes) {
+            yield* containers.copyVolume(volume, `${partial}/volumes/${volume}`, leaveOut);
+          }
+        }).pipe(Effect.onError(() => fs.remove(partial, { recursive: true }).pipe(Effect.ignore)));
         yield* fs.remove(path, { recursive: true }).pipe(Effect.ignore);
-        yield* fs.makeDirectory(`${path}/volumes`, { recursive: true });
-        yield* sql`VACUUM INTO ${`${path}/beans.db`}`;
-        const chats = yield* sql<{ chatId: string; beanId: string }>`
-          SELECT chats.id AS chatId, beans.id AS beanId FROM chats JOIN beans ON beans.name = chats.bean
-        `;
-        const volumes = new Set(
-          chats.flatMap(({ chatId, beanId }) => [containerName(chatId), sharedVolume(beanId)]),
-        );
-        for (const volume of volumes) {
-          yield* containers.copyVolume(volume, `${path}/volumes/${volume}`);
+        yield* fs.rename(partial, path);
+        const days = (yield* fs.readDirectory(backups)).filter((name) => backupDay.test(name));
+        for (const day of days.toSorted().slice(0, -keptBackups)) {
+          yield* fs.remove(`${backups}/${day}`, { recursive: true });
         }
-        const old = (yield* fs.readDirectory(backups)).toSorted().slice(0, -keptBackups);
-        for (const day of old) yield* fs.remove(`${backups}/${day}`, { recursive: true });
         return { path };
       }).pipe(
         Effect.mapError((error) =>
