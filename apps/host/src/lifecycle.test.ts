@@ -102,4 +102,25 @@ describe("Lifecycle", () => {
       expect(yield* fs.exists(`${day}.partial`)).toBe(false);
     }).pipe(Effect.provide(lifecycleWith(FailingCopies))),
   );
+
+  it.effect("runs one backup at a time", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const backup = (yield* Lifecycle).backup;
+      const [first, second] = yield* Effect.all([backup, backup], { concurrency: 2 });
+      expect(second).toEqual(first);
+      expect(yield* fs.exists(`${first.path}/beans.db`)).toBe(true);
+      expect(yield* fs.exists(`${first.path}.partial`)).toBe(false);
+    }).pipe(Effect.provide(TestLifecycle)),
+  );
+
+  it.effect("leaves no archive when a delete fails", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      yield* (yield* Beans).create({ name: "dev" });
+      expect(yield* Effect.flip((yield* Lifecycle).remove("dev"))).toBeInstanceOf(BeanFailed);
+      expect(yield* fs.readDirectory(`${yield* beansHome}/archive`)).toEqual([]);
+      expect((yield* (yield* Beans).list).map((bean) => bean.name)).toEqual(["dev"]);
+    }).pipe(Effect.provide(lifecycleWith(FailingCopies))),
+  );
 });

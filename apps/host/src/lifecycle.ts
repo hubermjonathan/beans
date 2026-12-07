@@ -1,5 +1,5 @@
 import { BeanFailed, BeanNotFound } from "@beans/contracts";
-import { Context, DateTime, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+import { Context, DateTime, Effect, FileSystem, Layer, Schedule, Schema, Semaphore } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 import { Chats } from "./chats.ts";
@@ -52,19 +52,23 @@ export class Lifecycle extends Context.Service<
           Effect.gen(function* () {
             const archive = `${home}/archive/${bean}-${yield* stamp}`;
             const chatFolder = `${archive}/chats/${chat.id}`;
-            yield* fs.makeDirectory(chatFolder, { recursive: true });
-            yield* fs.writeFileString(`${archive}/bean.json`, yield* toJson(chat.bean));
-            const messages = yield* sql`
-              SELECT role, text, created_at AS createdAt FROM messages WHERE chat_id = ${chat.id}
-              ORDER BY id
-            `;
-            yield* fs.writeFileString(`${chatFolder}/messages.json`, yield* toJson(messages));
-            yield* containers.copyVolume(
-              containerName(chat.id),
-              `${chatFolder}/files`,
-              loginsAndCaches,
+            yield* Effect.gen(function* () {
+              yield* fs.makeDirectory(chatFolder, { recursive: true });
+              yield* fs.writeFileString(`${archive}/bean.json`, yield* toJson(chat.bean));
+              const messages = yield* sql`
+                SELECT role, text, created_at AS createdAt FROM messages WHERE chat_id = ${chat.id}
+                ORDER BY id
+              `;
+              yield* fs.writeFileString(`${chatFolder}/messages.json`, yield* toJson(messages));
+              yield* containers.copyVolume(
+                containerName(chat.id),
+                `${chatFolder}/files`,
+                loginsAndCaches,
+              );
+              yield* containers.copyVolume(sharedVolume(chat.beanId), `${archive}/shared`, []);
+            }).pipe(
+              Effect.onError(() => fs.remove(archive, { recursive: true }).pipe(Effect.ignore)),
             );
-            yield* containers.copyVolume(sharedVolume(chat.beanId), `${archive}/shared`, []);
             yield* spawner.exitCode(ChildProcess.make("chmod", ["-R", "a-w", archive]));
             yield* containers.remove([containerName(chat.id), sharedVolume(chat.beanId)]);
             yield* sql.withTransaction(
@@ -83,6 +87,8 @@ export class Lifecycle extends Context.Service<
           }),
         );
       }, asBeanFailed);
+
+      const backupLock = Semaphore.makeUnsafe(1);
 
       const backup = Effect.gen(function* () {
         const backups = `${home}/backups`;
@@ -118,6 +124,7 @@ export class Lifecycle extends Context.Service<
         Effect.mapError((error) =>
           Schema.is(BeanFailed)(error) ? error : new BeanFailed({ message: error.message }),
         ),
+        backupLock.withPermits(1),
       );
 
       yield* backup.pipe(
