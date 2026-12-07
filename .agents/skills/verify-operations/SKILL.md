@@ -22,4 +22,4 @@ An operation reaches the host three ways: the CLI command and the MCP tool that 
 
 - A bad CLI value prints the command's full help before the error. Read to the end of the output.
 - An MCP input schema keeps enums, lengths, and descriptions, but drops each pattern, such as a bean name's, with its message. An MCP client can't see a pattern, so a call is the only way to show it.
-- `parameter` in `operations.ts` picks each field's CLI form from its schema. A field of a type no operation used before needs its CLI form checked.
+- `parameter` in `operations.ts` picks each field's CLI form from its schema. A field of a type no operation used before needs its CLI form checked. `--cap` failed this way while number fields were string flags.

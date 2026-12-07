@@ -68,6 +68,21 @@ const migrations = SqliteMigrator.fromRecord({
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
     )`;
   }),
+  "0006_usage": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE beans ADD COLUMN cap REAL NOT NULL DEFAULT 100`;
+    yield* sql`CREATE TABLE turns (
+      id INTEGER PRIMARY KEY,
+      chat_id TEXT NOT NULL REFERENCES chats (id),
+      provider TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      ended_at TEXT NOT NULL,
+      used_before REAL NOT NULL,
+      used_after REAL NOT NULL,
+      resets_at TEXT NOT NULL,
+      cost REAL NOT NULL
+    )`;
+  }),
 });
 
 export const Database = Layer.unwrap(

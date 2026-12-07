@@ -25,6 +25,8 @@ pnpm beans chat send dev "hello"
 pnpm beans bean update dev --effort high
 ```
 
+Each bean has a `cap`: the share of the account's weekly limit it may use, from 1 to 100 percent. The host records the account's weekly use before and after each turn. A bean is charged the rise during each of its turns. When turns on the same provider overlap, each is charged only its share of its rise, in proportion to its cost among the overlapping turns. A bean at its cap sleeps until the week resets. `pnpm beans usage dev` shows its share and cap.
+
 Every operation is also an MCP tool. To let an agent such as Claude Code use them, add `beans mcp` as a stdio MCP server.
 
 Every call to the host needs a paired device's token. The host writes one for the CLI to `~/.beans/cli-token`. To pair another device, run `pnpm beans device code`, and have the device send that code to `POST /pair` within 10 minutes. The response holds the device's token. `pnpm beans device remove <id>` signs a device out.

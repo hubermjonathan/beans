@@ -1,7 +1,8 @@
-import { BeanFailed, type BeanNotFound } from "@beans/contracts";
+import { BeanAsleep, BeanFailed, type BeanNotFound } from "@beans/contracts";
 import {
   type Cause,
   Context,
+  DateTime,
   Deferred,
   Duration,
   Effect,
@@ -40,8 +41,11 @@ export class Chats extends Context.Service<
       bean: string,
       text: string,
       queue: boolean,
-    ): Effect.Effect<string, BeanNotFound | BeanFailed>;
-    runRoutine(bean: string, prompt: string): Effect.Effect<string, BeanNotFound | BeanFailed>;
+    ): Effect.Effect<string, BeanNotFound | BeanFailed | BeanAsleep>;
+    runRoutine(
+      bean: string,
+      prompt: string,
+    ): Effect.Effect<string, BeanNotFound | BeanFailed | BeanAsleep>;
     exclusive<A, E>(
       bean: string,
       use: (chat: Chat) => Effect.Effect<A, E>,
@@ -71,6 +75,7 @@ export class Chats extends Context.Service<
         );
 
       const turn = Effect.fn("Chats.turn")(function* (chat: Chat, role: Role, text: string) {
+        const startedAt = DateTime.formatIso(yield* DateTime.now);
         const messageId = yield* addMessage(chat.id, role, text);
         const [row] = yield* sql<{ sessionId: string | null }>`
           SELECT session_id AS sessionId FROM chats WHERE id = ${chat.id}
@@ -80,13 +85,13 @@ export class Chats extends Context.Service<
           input: yield* Queue.unbounded<string, Cause.Done>(),
           reply: yield* Deferred.make<string, BeanFailed>(),
         };
-        yield* Queue.offer(current.input, text);
         if (role !== "host") live.set(chat.id, current);
         const result = yield* runTurn(
           containers.spawnClaude(chat.id),
           chat.bean,
           row?.sessionId ?? null,
           current.input,
+          text,
           Effect.fn("Chats.record")(function* (event) {
             yield* sql`
               INSERT INTO turn_events (message_id, type, payload)
@@ -119,6 +124,14 @@ export class Chats extends Context.Service<
             last_turn_at = strftime('%Y-%m-%dT%H:%M:%fZ')
           WHERE id = ${chat.id}
         `.pipe(Effect.orDie);
+        if (result.usage) {
+          const { before, after, resetsAt, cost } = result.usage;
+          yield* sql`
+            INSERT INTO turns (chat_id, provider, started_at, ended_at, used_before, used_after, resets_at, cost)
+            VALUES (${chat.id}, ${chat.bean.provider}, ${startedAt}, ${DateTime.formatIso(yield* DateTime.now)}, ${before},
+              ${after}, ${DateTime.formatIso(DateTime.makeUnsafe(resetsAt))}, ${cost})
+          `.pipe(Effect.orDie);
+        }
         yield* addMessage(chat.id, role === "host" ? "host" : "bean", result.reply);
         return result.reply;
       });
@@ -171,6 +184,10 @@ export class Chats extends Context.Service<
       const queued = (bean: string, role: Role, text: string) =>
         exclusive(bean, (chat) =>
           Effect.gen(function* () {
+            const { share, until } = yield* beans.share(chat.bean.name);
+            if (until !== null && share >= chat.bean.cap) {
+              return yield* new BeanAsleep({ bean: chat.bean.name, until });
+            }
             if ((yield* contextOf(chat.id)) > compactBeforeTurnAbove) yield* compact(chat);
             return yield* turn(chat, role, text);
           }),
