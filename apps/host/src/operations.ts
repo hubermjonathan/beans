@@ -4,7 +4,7 @@ import { Console, Context, Effect, FileSystem, Layer, Option, Schema, SchemaAST 
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { Argument, Command, Flag } from "effect/cli";
 import { Headers } from "effect/http";
-import { type Rpc, RpcClient, RpcMiddleware, RpcSerialization } from "effect/rpc";
+import { type Rpc, RpcClient, RpcClientError, RpcMiddleware, RpcSerialization } from "effect/rpc";
 import { cliTokenFile, hostPort } from "./config.ts";
 
 const Protocol = Layer.unwrap(
@@ -115,13 +115,18 @@ export const operationCommands = Object.entries(
     : [Command.make(group).pipe(Command.withSubcommands(ops!.map(command)))],
 );
 
+export const explain = (error: Error) =>
+  Schema.is(RpcClientError.RpcClientError)(error)
+    ? "Can't reach the Beans host. Start it with `beans up`."
+    : error.message;
+
 export const toolkit = Toolkit.make(
   ...operations.map((op) =>
     Tool.make(op.tag, {
       description: op.description,
       parameters: Object.keys(op.fields).length > 0 ? Schema.Struct(op.fields) : Tool.EmptyParams,
       success: op.success,
-      failure: op.failure,
+      failure: Schema.Union([op.failure, BeanFailed]),
     }),
   ),
 );
@@ -135,7 +140,17 @@ export const McpStdio = McpServer.layerStdio({
     Layer.provide(
       toolkit.toLayer(
         Object.fromEntries(
-          operations.map((op) => [op.tag, (payload: Payload) => call(op, payload)]),
+          operations.map((op) => [
+            op.tag,
+            (payload: Payload) =>
+              call(op, payload).pipe(
+                Effect.mapError((error) =>
+                  Schema.is(op.failure)(error)
+                    ? error
+                    : new BeanFailed({ message: explain(error) }),
+                ),
+              ),
+          ]),
         ) as never,
       ),
     ),

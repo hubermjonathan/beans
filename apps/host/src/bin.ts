@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { BeanFailed } from "@beans/contracts";
-import { Console, Effect, Layer, Schema } from "effect";
+import { Console, Effect, Layer, Logger } from "effect";
 import { Argument, CliError, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { RpcClientError } from "effect/rpc";
 import { dockerEnv } from "./config.ts";
 import { Host } from "./host.ts";
-import { McpStdio, operationCommands, withHost } from "./operations.ts";
+import { explain, McpStdio, operationCommands, withHost } from "./operations.ts";
 
 const docker = Effect.fn("docker")(function* (args: ReadonlyArray<string>, interactive: boolean) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -29,9 +28,9 @@ const up = Command.make("up", {}, () => Layer.launch(Host)).pipe(
   Command.withDescription("Run the host on localhost"),
 );
 
-const mcp = Command.make("mcp", {}, () => Layer.launch(McpStdio)).pipe(
-  Command.withDescription("Serve every operation as an MCP tool over stdio"),
-);
+const mcp = Command.make("mcp", {}, () =>
+  Layer.launch(McpStdio).pipe(Effect.provideService(Logger.LogToStderr, true)),
+).pipe(Command.withDescription("Serve every operation as an MCP tool over stdio"));
 
 const signIn = Command.make("sign-in", { bean }, ({ bean }) =>
   Effect.gen(function* () {
@@ -59,13 +58,7 @@ Command.make("beans").pipe(
   Command.withSubcommands([up, mcp, signIn, shell, ...operationCommands]),
   Command.run({ version: "0.0.0" }),
   Effect.tapError((error) =>
-    CliError.isCliError(error)
-      ? Effect.void
-      : Console.error(
-          Schema.is(RpcClientError.RpcClientError)(error)
-            ? "Can't reach the Beans host. Start it with `beans up`."
-            : error.message,
-        ),
+    CliError.isCliError(error) ? Effect.void : Console.error(explain(error)),
   ),
   Effect.tapDefect((defect) => Console.error(defect)),
   Effect.provide(NodeServices.layer),
