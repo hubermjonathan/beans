@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { RoutineNotFound } from "@beans/contracts";
 import { Duration, Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { Beans } from "./beans.ts";
 import { Chats } from "./chats.ts";
@@ -19,12 +20,15 @@ const RecordingChats = Layer.succeed(Chats)({
     Effect.sync(() => ran.push(`${bean}: ${prompt}`)).pipe(Effect.as("")),
 });
 
-const TestRoutines = Routines.layer.pipe(
-  Layer.provideMerge(Beans.layer),
-  Layer.provide([RecordingChats, Database, NoContainers, SecureRandom.layerWebCrypto]),
+const Base = Beans.layer.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(RecordingChats, Database, NoContainers, SecureRandom.layerWebCrypto),
+  ),
   Layer.provide(TestHome),
   Layer.provide(NodeServices.layer),
 );
+
+const TestRoutines = Routines.layer.pipe(Layer.provideMerge(Base));
 
 describe("Routines", () => {
   it.effect("runs a routine in its bean's chat when its schedule comes up", () =>
@@ -42,5 +46,21 @@ describe("Routines", () => {
       expect(yield* routines.list("budget")).toEqual([]);
       expect(yield* Effect.flip(routines.remove(routine.id))).toBeInstanceOf(RoutineNotFound);
     }).pipe(Effect.provide(TestRoutines)),
+  );
+
+  it.effect("doesn't run a routine for the minute the host starts in", () =>
+    Effect.gen(function* () {
+      ran.length = 0;
+      const beans = yield* Beans;
+      yield* beans.create({ name: "budget" });
+      const chat = yield* beans.chat("budget");
+      yield* (yield* SqlClient.SqlClient)`
+        INSERT INTO routines (id, chat_id, schedule, prompt)
+        VALUES ('hourly', ${chat.id}, '0 * * * *', 'Send the hourly report')
+      `;
+      yield* Layer.build(Routines.layer);
+      yield* TestClock.adjust(Duration.seconds(30));
+      expect(ran).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(Base)),
   );
 });
