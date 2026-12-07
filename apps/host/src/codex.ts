@@ -90,6 +90,7 @@ const weekly = (client: Client) =>
     Effect.map(({ sevenDay }) =>
       sevenDay?.resetsAt ? { used: sevenDay.utilization, resetsAt: sevenDay.resetsAt } : null,
     ),
+    Effect.orElseSucceed(() => null),
   );
 
 const text = (value: string): Codex.V2TurnStartParams["input"] => [
