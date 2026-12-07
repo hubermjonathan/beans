@@ -22,7 +22,10 @@ pnpm beans up                       # starts the `beans` colima VM, builds the b
 pnpm beans bean create dev
 pnpm beans sign-in dev              # runs `claude auth login` in the bean's container
 pnpm beans chat send dev "hello"
+pnpm beans bean update dev --effort high
 ```
+
+Every operation is also an MCP tool. To let an agent such as Claude Code use them, add `beans mcp` as a stdio MCP server.
 
 `scripts/smoke.sh` runs that whole path against the real VM and asks you for one sign-in.
 

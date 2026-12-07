@@ -31,11 +31,31 @@ describe("Beans", () => {
   it.effect("creates, lists, and opens beans", () =>
     Effect.gen(function* () {
       const beans = yield* Beans;
-      yield* beans.create("dev");
+      yield* beans.create({ name: "dev" });
       expect((yield* beans.list).map((bean) => bean.name)).toEqual(["dev"]);
-      expect(yield* Effect.flip(beans.create("dev"))).toBeInstanceOf(BeanExists);
+      expect(yield* Effect.flip(beans.create({ name: "dev" }))).toBeInstanceOf(BeanExists);
       expect((yield* beans.open("dev")).container).toMatch(/^beans-chat-[0-9a-f-]{36}$/);
       expect(yield* Effect.flip(beans.open("nobody"))).toBeInstanceOf(BeanNotFound);
+    }).pipe(Effect.provide(TestBeans)),
+  );
+
+  it.effect("changes settings and renames a bean with its chat", () =>
+    Effect.gen(function* () {
+      const beans = yield* Beans;
+      yield* beans.create({ name: "dev", color: "lime" });
+      yield* beans.create({ name: "budget" });
+      const updated = yield* beans.update({ bean: "dev", name: "code", effort: "high" });
+      expect(updated).toMatchObject({
+        name: "code",
+        color: "lime",
+        effort: "high",
+        model: "default",
+      });
+      expect((yield* beans.open("code")).container).toMatch(/^beans-chat-/);
+      expect(yield* Effect.flip(beans.update({ bean: "code", name: "budget" }))).toBeInstanceOf(
+        BeanExists,
+      );
+      expect(yield* Effect.flip(beans.update({ bean: "dev" }))).toBeInstanceOf(BeanNotFound);
     }).pipe(Effect.provide(TestBeans)),
   );
 });

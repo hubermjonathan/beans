@@ -1,4 +1,12 @@
-import { Bean, BeanExists, BeanFailed, BeanNotFound, type Usage } from "@beans/contracts";
+import {
+  Bean,
+  BeanExists,
+  BeanFailed,
+  BeanNotFound,
+  type BeanChanges,
+  type NewBean,
+  type Usage,
+} from "@beans/contracts";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
@@ -10,10 +18,11 @@ const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 export class Beans extends Context.Service<
   Beans,
   {
-    create(name: string): Effect.Effect<Bean, BeanExists>;
+    create(input: typeof NewBean.Type): Effect.Effect<Bean, BeanExists>;
+    update(input: typeof BeanChanges.Type): Effect.Effect<Bean, BeanNotFound | BeanExists>;
     readonly list: Effect.Effect<ReadonlyArray<Bean>>;
     open(bean: string): Effect.Effect<{ container: string }, BeanNotFound | BeanFailed>;
-    send(bean: string, text: string): Effect.Effect<{ reply: string }, BeanNotFound | BeanFailed>;
+    send(bean: string, text: string): Effect.Effect<string, BeanNotFound | BeanFailed>;
     usage(bean: string): Effect.Effect<Usage, BeanNotFound | BeanFailed>;
   }
 >()("@beans/host/beans") {
@@ -23,6 +32,23 @@ export class Beans extends Context.Service<
       const sql = yield* SqlClient.SqlClient;
       const random = yield* SecureRandom.SecureRandom;
       const containers = yield* Containers;
+      const columns = sql.literal(
+        "name, shape, color, instructions, provider, model, effort, created_at AS createdAt",
+      );
+      const decodeBeans = Schema.decodeUnknownEffect(Schema.Array(Bean));
+
+      const find = Effect.fn("Beans.find")(function* (name: string) {
+        const [bean] = yield* sql`SELECT ${columns} FROM beans WHERE name = ${name}`.pipe(
+          Effect.flatMap(decodeBeans),
+          Effect.orDie,
+        );
+        return bean ?? (yield* new BeanNotFound({ bean: name }));
+      });
+
+      const mustBeFree = Effect.fn("Beans.mustBeFree")(function* (name: string) {
+        const [taken] = yield* sql`SELECT 1 FROM beans WHERE name = ${name}`.pipe(Effect.orDie);
+        if (taken) return yield* new BeanExists({ bean: name });
+      });
 
       const chatOf = Effect.fn("Beans.chatOf")(function* (bean: string) {
         const [chat] = yield* sql<{ id: string; sessionId: string | null }>`
@@ -32,24 +58,40 @@ export class Beans extends Context.Service<
       });
 
       return Beans.of({
-        create: Effect.fn("Beans.create")(function* (name: string) {
-          const [existing] = yield* sql`SELECT 1 FROM beans WHERE name = ${name}`.pipe(
-            Effect.orDie,
-          );
-          if (existing) return yield* new BeanExists({ bean: name });
+        create: Effect.fn("Beans.create")(function* (input) {
+          yield* mustBeFree(input.name);
           const chatId = yield* random.uuidV4();
-          const [bean] = yield* sql
+          yield* sql
             .withTransaction(
-              sql<Bean>`
-                INSERT INTO beans (name) VALUES (${name}) RETURNING name, created_at AS createdAt
-              `.pipe(Effect.tap(sql`INSERT INTO chats (id, bean) VALUES (${chatId}, ${name})`)),
+              sql`INSERT INTO beans ${sql.insert(input)}`.pipe(
+                Effect.andThen(sql`INSERT INTO chats (id, bean) VALUES (${chatId}, ${input.name})`),
+              ),
             )
             .pipe(Effect.orDie);
-          return new Bean(bean!);
+          return yield* find(input.name).pipe(Effect.orDie);
         }),
 
-        list: sql<Bean>`SELECT name, created_at AS createdAt FROM beans ORDER BY name`.pipe(
-          Effect.map((rows) => rows.map((row) => new Bean(row))),
+        update: Effect.fn("Beans.update")(function* ({ bean, ...changes }) {
+          yield* find(bean);
+          const renamed = changes.name !== undefined && changes.name !== bean;
+          if (renamed) yield* mustBeFree(changes.name!);
+          if (Object.keys(changes).length > 0) {
+            yield* sql
+              .withTransaction(
+                Effect.gen(function* () {
+                  yield* sql`PRAGMA defer_foreign_keys = ON`;
+                  yield* sql`UPDATE beans SET ${sql.update(changes)} WHERE name = ${bean}`;
+                  if (renamed)
+                    yield* sql`UPDATE chats SET bean = ${changes.name!} WHERE bean = ${bean}`;
+                }),
+              )
+              .pipe(Effect.orDie);
+          }
+          return yield* find(changes.name ?? bean).pipe(Effect.orDie);
+        }),
+
+        list: sql`SELECT ${columns} FROM beans ORDER BY name`.pipe(
+          Effect.flatMap(decodeBeans),
           Effect.orDie,
         ),
 
@@ -59,6 +101,7 @@ export class Beans extends Context.Service<
         }),
 
         send: Effect.fn("Beans.send")(function* (bean: string, text: string) {
+          const settings = yield* find(bean);
           const chat = yield* chatOf(bean);
           yield* containers.ensure(chat.id);
           const [message] = yield* sql<{ id: number }>`
@@ -66,6 +109,7 @@ export class Beans extends Context.Service<
           `.pipe(Effect.orDie);
           const turn = yield* runTurn(
             containers.spawnClaude(chat.id),
+            settings,
             chat.sessionId,
             text,
             Effect.fn("Beans.recordEvent")(function* (event) {
@@ -81,7 +125,7 @@ export class Beans extends Context.Service<
             ),
             Effect.orDie,
           );
-          return { reply: turn.reply };
+          return turn.reply;
         }),
 
         usage: Effect.fn("Beans.usage")(function* (bean: string) {

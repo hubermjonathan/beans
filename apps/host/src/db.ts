@@ -32,6 +32,15 @@ const migrations = SqliteMigrator.fromRecord({
       created_at TEXT NOT NULL DEFAULT ${now}
     )`;
   }),
+  "0002_bean_settings": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE beans ADD COLUMN shape TEXT NOT NULL DEFAULT 'bean'`;
+    yield* sql`ALTER TABLE beans ADD COLUMN color TEXT NOT NULL DEFAULT 'cyan'`;
+    yield* sql`ALTER TABLE beans ADD COLUMN instructions TEXT NOT NULL DEFAULT ''`;
+    yield* sql`ALTER TABLE beans ADD COLUMN provider TEXT NOT NULL DEFAULT 'claude'`;
+    yield* sql`ALTER TABLE beans ADD COLUMN model TEXT NOT NULL DEFAULT 'default'`;
+    yield* sql`ALTER TABLE beans ADD COLUMN effort TEXT NOT NULL DEFAULT 'default'`;
+  }),
 });
 
 export const Database = Layer.unwrap(

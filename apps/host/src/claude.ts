@@ -6,7 +6,7 @@ import {
   type SpawnedProcess,
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-import { BeanFailed, Usage } from "@beans/contracts";
+import { type Bean, BeanFailed, Usage } from "@beans/contracts";
 import { Effect, Option, Stream } from "effect";
 import { chatHome } from "./containers.ts";
 
@@ -31,12 +31,21 @@ const session = (prompt: string | AsyncIterable<SDKUserMessage>, options: Option
 
 export const runTurn = Effect.fn("runTurn")(function* (
   spawn: Spawn,
+  bean: Bean,
   resume: string | null,
   prompt: string,
   record: (message: SDKMessage) => Effect.Effect<void>,
 ) {
   const turn = yield* session(prompt, {
     ...options(spawn),
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append: bean.instructions,
+      snapshot: false,
+    },
+    ...(bean.model === "default" ? {} : { model: bean.model }),
+    ...(bean.effort === "default" ? {} : { effort: bean.effort }),
     ...(resume === null ? {} : { resume }),
   });
   const result = yield* Stream.fromAsyncIterable(turn, failure).pipe(

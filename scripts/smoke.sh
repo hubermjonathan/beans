@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export BEANS_HOME="${BEANS_HOME:-$(mktemp -d)}"
 beans() { node apps/host/src/bin.ts "$@"; }
 
-beans up >"$BEANS_HOME/host.log" 2>&1 &
+node apps/host/src/bin.ts up >"$BEANS_HOME/host.log" 2>&1 &
 host=$!
 trap 'kill $host' EXIT
 until beans bean list >/dev/null 2>&1; do
@@ -12,8 +12,9 @@ until beans bean list >/dev/null 2>&1; do
   sleep 1
 done
 
-beans bean list | grep -qx dev || beans bean create dev
+beans bean list | grep -q '"name": "dev"' || beans bean create dev
 beans sign-in dev
+beans bean update dev --effort low >/dev/null
 
 ask="What word did I ask you to remember? Reply with only the word."
 beans chat send dev "Remember the word pickle. Reply with only OK."
@@ -23,6 +24,5 @@ beans chat send dev /compact
 answer=$(beans chat send dev "$ask") && echo "$answer"
 grep -qi pickle <<<"$answer"
 usage=$(beans usage dev) && echo "$usage"
-grep -qE '^5-hour: [0-9]' <<<"$usage"
-grep -qE '^weekly: [0-9]' <<<"$usage"
+[ "$(grep -cE '"utilization": [0-9]' <<<"$usage")" = 2 ]
 echo "Smoke test passed"
