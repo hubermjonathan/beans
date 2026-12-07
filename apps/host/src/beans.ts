@@ -66,20 +66,23 @@ export class Beans extends Context.Service<
 
       const share = (bean: string) =>
         sql<{ share: number; until: string | null }>`
-          WITH latest AS (SELECT MAX(resets_at) AS resets_at FROM turns),
+          WITH bean AS (SELECT provider FROM beans WHERE name = ${bean}),
+          latest AS (SELECT MAX(resets_at) AS resets_at FROM turns WHERE provider = (SELECT provider FROM bean)),
           overlaps AS (
-            SELECT a.id, SUM(b.cost_usd) AS cost
-            FROM turns a JOIN turns b ON b.started_at < a.ended_at AND b.ended_at > a.started_at
+            SELECT a.id, SUM(b.cost) AS cost
+            FROM turns a JOIN turns b ON b.provider = a.provider
+              AND b.started_at < a.ended_at AND b.ended_at > a.started_at
             GROUP BY a.id
           )
           SELECT COALESCE(SUM(
             MAX(0, t.used_after - t.used_before)
-              * CASE WHEN overlaps.cost > 0 THEN t.cost_usd / overlaps.cost ELSE 1 END
+              * CASE WHEN overlaps.cost > 0 THEN t.cost / overlaps.cost ELSE 1 END
           ), 0) AS share, latest.resets_at AS until
           FROM latest
           LEFT JOIN turns t
             ON t.started_at >= strftime('%Y-%m-%dT%H:%M:%fZ', latest.resets_at, '-7 days')
             AND latest.resets_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            AND t.provider = (SELECT provider FROM bean)
             AND t.chat_id IN (SELECT id FROM chats WHERE bean = ${bean})
           LEFT JOIN overlaps ON overlaps.id = t.id
         `.pipe(

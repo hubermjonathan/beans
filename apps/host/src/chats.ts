@@ -127,8 +127,8 @@ export class Chats extends Context.Service<
         if (result.usage) {
           const { before, after, resetsAt, cost } = result.usage;
           yield* sql`
-            INSERT INTO turns (chat_id, started_at, ended_at, used_before, used_after, resets_at, cost_usd)
-            VALUES (${chat.id}, ${startedAt}, ${DateTime.formatIso(yield* DateTime.now)}, ${before},
+            INSERT INTO turns (chat_id, provider, started_at, ended_at, used_before, used_after, resets_at, cost)
+            VALUES (${chat.id}, ${chat.bean.provider}, ${startedAt}, ${DateTime.formatIso(yield* DateTime.now)}, ${before},
               ${after}, ${DateTime.formatIso(DateTime.makeUnsafe(resetsAt))}, ${cost})
           `.pipe(Effect.orDie);
         }

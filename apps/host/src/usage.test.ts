@@ -20,34 +20,46 @@ const TestChats = Chats.layer.pipe(
 const resets = "2999-01-01T00:00:00.000Z";
 
 describe("usage", () => {
-  it.effect("splits overlapping turns by cost and puts a bean at its cap to sleep", () =>
-    Effect.gen(function* () {
-      const beans = yield* Beans;
-      const chats = yield* Chats;
-      const sql = yield* SqlClient.SqlClient;
-      yield* beans.create({ name: "dev" });
-      yield* beans.create({ name: "budget", cap: 5 });
-      const turn = (
-        bean: string,
-        start: string,
-        end: string,
-        before: number,
-        after: number,
-        cost: number,
-      ) =>
-        Effect.flatMap(
-          beans.chat(bean),
-          (chat) => sql`
-            INSERT INTO turns (chat_id, started_at, ended_at, used_before, used_after, resets_at, cost_usd)
-            VALUES (${chat.id}, ${start}, ${end}, ${before}, ${after}, ${resets}, ${cost})
+  it.effect(
+    "splits overlapping turns of one provider by cost and puts a bean at its cap to sleep",
+    () =>
+      Effect.gen(function* () {
+        const beans = yield* Beans;
+        const chats = yield* Chats;
+        const sql = yield* SqlClient.SqlClient;
+        yield* beans.create({ name: "dev" });
+        yield* beans.create({ name: "budget", cap: 5 });
+        const turn = (
+          bean: string,
+          start: string,
+          end: string,
+          before: number,
+          after: number,
+          cost: number,
+          provider = "claude",
+        ) =>
+          Effect.flatMap(
+            beans.chat(bean),
+            (chat) => sql`
+            INSERT INTO turns (chat_id, provider, started_at, ended_at, used_before, used_after, resets_at, cost)
+            VALUES (${chat.id}, ${provider}, ${start}, ${end}, ${before}, ${after}, ${resets}, ${cost})
           `,
+          );
+        yield* turn("dev", "2998-12-28T10:00:00.000Z", "2998-12-28T10:10:00.000Z", 10, 16, 1);
+        yield* turn("budget", "2998-12-28T10:05:00.000Z", "2998-12-28T10:20:00.000Z", 12, 20, 3);
+        yield* turn("dev", "2998-12-01T10:00:00.000Z", "2998-12-01T10:10:00.000Z", 0, 50, 1);
+        yield* turn(
+          "budget",
+          "2998-12-28T10:00:00.000Z",
+          "2998-12-28T10:30:00.000Z",
+          5,
+          9,
+          99,
+          "codex",
         );
-      yield* turn("dev", "2998-12-28T10:00:00.000Z", "2998-12-28T10:10:00.000Z", 10, 16, 1);
-      yield* turn("budget", "2998-12-28T10:05:00.000Z", "2998-12-28T10:20:00.000Z", 12, 20, 3);
-      yield* turn("dev", "2998-12-01T10:00:00.000Z", "2998-12-01T10:10:00.000Z", 0, 50, 1);
-      expect(yield* beans.share("dev")).toEqual({ share: 1.5, until: resets });
-      expect(yield* beans.share("budget")).toEqual({ share: 6, until: resets });
-      expect(yield* Effect.flip(chats.send("budget", "hello", false))).toBeInstanceOf(BeanAsleep);
-    }).pipe(Effect.provide(TestChats)),
+        expect(yield* beans.share("dev")).toEqual({ share: 1.5, until: resets });
+        expect(yield* beans.share("budget")).toEqual({ share: 6, until: resets });
+        expect(yield* Effect.flip(chats.send("budget", "hello", false))).toBeInstanceOf(BeanAsleep);
+      }).pipe(Effect.provide(TestChats)),
   );
 });
