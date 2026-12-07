@@ -15,7 +15,8 @@ const Handlers = BeansRpcs.toLayer(
   Effect.gen(function* () {
     const beans = yield* Beans;
     return {
-      CreateBean: ({ name }) => beans.create(name),
+      CreateBean: (input) => beans.create(input),
+      UpdateBean: (input) => beans.update(input),
       ListBeans: () => beans.list,
       OpenChat: ({ bean }) => beans.open(bean),
       SendMessage: ({ bean, text }) => beans.send(bean, text),

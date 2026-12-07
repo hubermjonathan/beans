@@ -4,7 +4,7 @@
 
 ## Rules
 
-- **Define each operation once.** An operation lives in `packages/contracts` and is served three ways: as an RPC method, a CLI command, and an MCP tool. Its behavior is a service method, not code inside a handler.
+- **Define each operation once.** An operation is an RPC in `packages/contracts` with an `Operation` annotation, which gives its CLI command and description. `apps/host/src/operations.ts` derives the CLI command and the MCP tool from it, so no operation needs CLI or MCP code. Its behavior is a service method, not code inside a handler.
 - **Only the host writes state.** The CLI and the apps call the host over RPC. Nothing else opens the host's SQLite database.
 - **Copy from T3 Code, and record it.** `pingdotgg/t3code` is MIT, and Beans follows its design. Add each copied file to `NOTICE` with its source path and commit, and say there when you change it after copying.
 - **Import Node modules as namespaces,** as in `import * as NodePath from "node:path"`. Read settings through Effect's `Config`, not `process.env`.
