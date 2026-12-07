@@ -18,7 +18,7 @@ CI can't sign in to a provider, so it never runs a bean. The `verify-*` skills i
 
 - **Before you push,** invoke the skill of each area the change touches, and prove each claim with it.
 - **Keep the skills true in the same pull request.** Add a check for new behavior, change the check for changed behavior, and add each trap you hit while verifying. A new area gets a new skill.
-- `apps/host/src/skills.test.ts` fails when a source file belongs to no skill or a skill names a path that doesn't exist.
+- `apps/host/src/skills.test.ts` fails when a source file belongs to no skill, a skill names a path that doesn't exist, or a skill's `name` differs from its folder.
 
 ## Commits and pull requests
 
