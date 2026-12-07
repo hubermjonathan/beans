@@ -44,8 +44,8 @@ export const runTurn = Effect.fn("runTurn")(function* (
       append: bean.instructions,
       snapshot: false,
     },
-    ...(bean.model === null ? {} : { model: bean.model }),
-    ...(bean.effort === null ? {} : { effort: bean.effort }),
+    ...(bean.model === "default" ? {} : { model: bean.model }),
+    ...(bean.effort === "default" ? {} : { effort: bean.effort }),
     ...(resume === null ? {} : { resume }),
   });
   const result = yield* Stream.fromAsyncIterable(turn, failure).pipe(

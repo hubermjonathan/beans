@@ -38,8 +38,8 @@ const migrations = SqliteMigrator.fromRecord({
     yield* sql`ALTER TABLE beans ADD COLUMN color TEXT NOT NULL DEFAULT 'cyan'`;
     yield* sql`ALTER TABLE beans ADD COLUMN instructions TEXT NOT NULL DEFAULT ''`;
     yield* sql`ALTER TABLE beans ADD COLUMN provider TEXT NOT NULL DEFAULT 'claude'`;
-    yield* sql`ALTER TABLE beans ADD COLUMN model TEXT`;
-    yield* sql`ALTER TABLE beans ADD COLUMN effort TEXT`;
+    yield* sql`ALTER TABLE beans ADD COLUMN model TEXT NOT NULL DEFAULT 'default'`;
+    yield* sql`ALTER TABLE beans ADD COLUMN effort TEXT NOT NULL DEFAULT 'default'`;
   }),
 });
 

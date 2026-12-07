@@ -45,7 +45,12 @@ describe("Beans", () => {
       yield* beans.create({ name: "dev", color: "lime" });
       yield* beans.create({ name: "budget" });
       const updated = yield* beans.update({ bean: "dev", name: "code", effort: "high" });
-      expect(updated).toMatchObject({ name: "code", color: "lime", effort: "high", model: null });
+      expect(updated).toMatchObject({
+        name: "code",
+        color: "lime",
+        effort: "high",
+        model: "default",
+      });
       expect((yield* beans.open("code")).container).toMatch(/^beans-chat-/);
       expect(yield* Effect.flip(beans.update({ bean: "code", name: "budget" }))).toBeInstanceOf(
         BeanExists,

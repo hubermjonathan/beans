@@ -23,15 +23,15 @@ export const Color = Schema.Literals([
   "ink",
 ]);
 export const Provider = Schema.Literals(["claude"]);
-export const Effort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
+export const Effort = Schema.Literals(["default", "low", "medium", "high", "xhigh", "max"]);
 
 const settings = {
   shape: Shape,
   color: Color,
   instructions: Schema.String,
   provider: Provider,
-  model: Schema.NullOr(Schema.String),
-  effort: Schema.NullOr(Effort),
+  model: Schema.NonEmptyString,
+  effort: Effort,
 };
 
 const optionalSettings = Struct.map(settings, Schema.optionalKey);

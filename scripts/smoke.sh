@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export BEANS_HOME="${BEANS_HOME:-$(mktemp -d)}"
 beans() { node apps/host/src/bin.ts "$@"; }
 
-beans up >"$BEANS_HOME/host.log" 2>&1 &
+node apps/host/src/bin.ts up >"$BEANS_HOME/host.log" 2>&1 &
 host=$!
 trap 'kill $host' EXIT
 until beans bean list >/dev/null 2>&1; do
