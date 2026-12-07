@@ -1,7 +1,7 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 
-const IGNORED = ["dist", "node_modules", "pnpm-lock.yaml", "*.tsbuildinfo"];
+const IGNORED = [".scratch", "dist", "node_modules", "pnpm-lock.yaml", "*.tsbuildinfo"];
 
 export default defineConfig({
   test: {

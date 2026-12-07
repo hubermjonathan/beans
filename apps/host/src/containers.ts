@@ -168,7 +168,7 @@ export class Containers extends Context.Service<
           (volume: string, to: string, leaveOut: ReadonlyArray<string>) =>
             run("bash", [
               "-c",
-              'set -o pipefail; docker volume inspect "$1" >/dev/null 2>&1 || exit 0; mkdir -p "$2" && docker run --rm --volume="$1:/from:ro" --entrypoint=tar "$3" -C /from "${@:4}" -cf - . | tar -xf - -C "$2"',
+              'set -o pipefail; volumes=$(docker volume ls --quiet) || exit 1; grep -qxF "$1" <<< "$volumes" || exit 0; mkdir -p "$2" && docker run --rm --volume="$1:/from:ro" --entrypoint=tar "$3" -C /from "${@:4}" -cf - . | tar -xf - -C "$2"',
               "bash",
               volume,
               to,
