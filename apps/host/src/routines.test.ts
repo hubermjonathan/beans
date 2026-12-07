@@ -15,6 +15,7 @@ const ran: Array<string> = [];
 
 const RecordingChats = Layer.succeed(Chats)({
   send: () => Effect.die("Routines don't send messages"),
+  exclusive: () => Effect.die("Routines don't lock chats"),
   runRoutine: (bean, prompt) =>
     Effect.sync(() => ran.push(`${bean}: ${prompt}`)).pipe(Effect.as("")),
 });

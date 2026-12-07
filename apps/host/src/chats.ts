@@ -42,6 +42,10 @@ export class Chats extends Context.Service<
       queue: boolean,
     ): Effect.Effect<string, BeanNotFound | BeanFailed>;
     runRoutine(bean: string, prompt: string): Effect.Effect<string, BeanNotFound | BeanFailed>;
+    exclusive<A, E>(
+      bean: string,
+      use: (chat: Chat) => Effect.Effect<A, E>,
+    ): Effect.Effect<A, E | BeanNotFound>;
   }
 >()("@beans/host/chats") {
   static readonly layer = Layer.effect(
@@ -155,8 +159,17 @@ export class Chats extends Context.Service<
         Effect.forkScoped,
       );
 
-      const queued = (chat: Chat, role: Role, text: string) =>
-        lockOf(chat.id).withPermits(1)(
+      const exclusive = <A, E>(bean: string, use: (chat: Chat) => Effect.Effect<A, E>) =>
+        beans
+          .chat(bean)
+          .pipe(
+            Effect.flatMap((chat) =>
+              lockOf(chat.id).withPermits(1)(Effect.flatMap(beans.chat(bean), use)),
+            ),
+          );
+
+      const queued = (bean: string, role: Role, text: string) =>
+        exclusive(bean, (chat) =>
           Effect.gen(function* () {
             if ((yield* contextOf(chat.id)) > compactBeforeTurnAbove) yield* compact(chat);
             return yield* turn(chat, role, text);
@@ -171,12 +184,14 @@ export class Chats extends Context.Service<
             yield* addMessage(chat.id, "user", text);
             return yield* Deferred.await(running.reply);
           }
-          return yield* queued(chat, "user", text);
+          return yield* queued(bean, "user", text);
         }),
 
-        runRoutine: Effect.fn("Chats.runRoutine")(function* (bean: string, prompt: string) {
-          return yield* queued(yield* beans.chat(bean), "routine", prompt);
-        }),
+        runRoutine: Effect.fn("Chats.runRoutine")((bean: string, prompt: string) =>
+          queued(bean, "routine", prompt),
+        ),
+
+        exclusive,
       });
     }),
   );

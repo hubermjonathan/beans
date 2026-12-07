@@ -227,4 +227,21 @@ export class BeansRpcs extends RpcGroup.make(
     Operation,
     { cli: "routine delete", description: "Delete a routine" },
   ),
+  Rpc.make("DeleteBean", {
+    payload: { bean: Schema.String },
+    success: Schema.Struct({ archive: Schema.String }),
+    error: BeanError,
+  }).annotate(Operation, {
+    cli: "bean delete",
+    description:
+      "Delete a bean. Its messages, memory, and files stay in a read-only archive folder. Its containers, volumes, and logins are removed",
+  }),
+  Rpc.make("CreateBackup", {
+    success: Schema.Struct({ path: Schema.String }),
+    error: BeanFailed,
+  }).annotate(Operation, {
+    cli: "backup",
+    description:
+      "Back up the database and every bean's files now, without logins. The host also does this every night at 3:00 and keeps 14 days",
+  }),
 ).middleware(Authentication) {}

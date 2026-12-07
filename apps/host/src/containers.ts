@@ -13,6 +13,8 @@ const idleLimit = Duration.minutes(30);
 const initAndSleep = 2;
 
 export const containerName = (chatId: string) => `beans-chat-${chatId}`;
+export const sharedVolume = (beanId: string) => `beans-bean-${beanId}`;
+export const loginsAndCaches = [".claude", ".claude.json", ".codex", ".cache", ".config", ".npm"];
 
 export class Containers extends Context.Service<
   Containers,
@@ -23,6 +25,12 @@ export class Containers extends Context.Service<
     }): Effect.Effect<string, BeanFailed>;
     spawnClaude(chatId: string): (options: SpawnOptions) => SpawnedProcess;
     stop(chatId: string): Effect.Effect<void, BeanFailed>;
+    copyVolume(
+      volume: string,
+      to: string,
+      leaveOut: ReadonlyArray<string>,
+    ): Effect.Effect<void, BeanFailed>;
+    remove(names: ReadonlyArray<string>): Effect.Effect<void, BeanFailed>;
   }
 >()("@beans/host/containers") {
   static readonly layer = Layer.effect(
@@ -73,18 +81,13 @@ export class Containers extends Context.Service<
       );
       yield* docker("build", "--tag", image, imageDirectory);
 
+      const lines = (output: string) => output.split("\n").filter(Boolean);
       const idleSince = new Map<string, number>();
       const stopIdle = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
-        const running = (yield* docker(
-          "ps",
-          "--filter",
-          "label=beans.chat",
-          "--format",
-          "{{.Names}}",
-        ))
-          .split("\n")
-          .filter(Boolean);
+        const running = lines(
+          yield* docker("ps", "--filter", "label=beans.chat", "--format", "{{.Names}}"),
+        );
         for (const name of running) {
           const processes = (yield* docker("top", name)).split("\n").length - 1;
           const since = processes > initAndSleep ? now : (idleSince.get(name) ?? now);
@@ -115,7 +118,7 @@ export class Containers extends Context.Service<
               `--label=beans.chat=${chat.id}`,
               "--memory=1536m",
               `--volume=${name}:${chatHome}`,
-              `--volume=beans-bean-${chat.beanId}:${chatHome}/shared`,
+              `--volume=${sharedVolume(chat.beanId)}:${chatHome}/shared`,
               image,
             );
           }
@@ -145,6 +148,26 @@ export class Containers extends Context.Service<
             },
           );
         },
+
+        copyVolume: Effect.fn("Containers.copyVolume")(
+          (volume: string, to: string, leaveOut: ReadonlyArray<string>) =>
+            run("bash", [
+              "-c",
+              'set -o pipefail; volumes=$(docker volume ls --quiet) || exit 1; grep -qxF "$1" <<< "$volumes" || exit 0; mkdir -p "$2" && docker run --rm --volume="$1:/from:ro" --entrypoint=tar "$3" -C /from "${@:4}" -cf - . | tar -xf - -C "$2"',
+              "bash",
+              volume,
+              to,
+              image,
+              ...leaveOut.map((path) => `--exclude=./${path}`),
+            ]).pipe(Effect.asVoid),
+        ),
+
+        remove: Effect.fn("Containers.remove")(function* (names) {
+          for (const name of names) {
+            yield* docker("rm", "--force", name).pipe(Effect.ignore);
+            yield* docker("volume", "rm", "--force", name);
+          }
+        }),
       });
     }),
   );
