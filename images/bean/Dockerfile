@@ -14,6 +14,8 @@ RUN npm install --global \
   && npm cache clean --force
 
 ENV DISABLE_AUTOUPDATER=1
+COPY CLAUDE.md /etc/claude-code/CLAUDE.md
+RUN mkdir /home/node/shared && chown node:node /home/node/shared
 USER node
 WORKDIR /home/node
 CMD ["sleep", "infinity"]

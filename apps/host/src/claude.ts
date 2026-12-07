@@ -7,7 +7,7 @@ import {
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
 import { type Bean, BeanFailed, Usage } from "@beans/contracts";
-import { Effect, Option, Stream } from "effect";
+import { type Cause, Effect, Option, Queue, Stream } from "effect";
 import { chatHome } from "./containers.ts";
 
 type Spawn = (options: SpawnOptions) => SpawnedProcess;
@@ -23,20 +23,42 @@ const options = (spawn: Spawn): Options => ({
   allowDangerouslySkipPermissions: true,
 });
 
-const session = (prompt: string | AsyncIterable<SDKUserMessage>, options: Options) =>
+const session = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
   Effect.acquireRelease(
     Effect.sync(() => query({ prompt, options })),
     (session) => Effect.sync(() => session.close()),
   );
 
+const contextOf = (message: SDKMessage) => {
+  if (message.type === "system" && message.subtype === "compact_boundary") {
+    return message.compact_metadata.post_tokens;
+  }
+  if (message.type !== "assistant" || message.parent_tool_use_id !== null) return undefined;
+  const usage = message.message.usage;
+  return (
+    usage.input_tokens +
+    (usage.cache_creation_input_tokens ?? 0) +
+    (usage.cache_read_input_tokens ?? 0) +
+    usage.output_tokens
+  );
+};
+
 export const runTurn = Effect.fn("runTurn")(function* (
   spawn: Spawn,
   bean: Bean,
   resume: string | null,
-  prompt: string,
+  input: Queue.Queue<string, Cause.Done>,
   record: (message: SDKMessage) => Effect.Effect<void>,
 ) {
-  const turn = yield* session(prompt, {
+  const prompts = Stream.fromQueue(input).pipe(
+    Stream.map((text): SDKUserMessage => ({
+      type: "user",
+      message: { role: "user", content: text },
+      parent_tool_use_id: null,
+    })),
+    Stream.toAsyncIterable,
+  );
+  const turn = yield* session(prompts, {
     ...options(spawn),
     systemPrompt: {
       type: "preset",
@@ -48,9 +70,16 @@ export const runTurn = Effect.fn("runTurn")(function* (
     ...(bean.effort === "default" ? {} : { effort: bean.effort }),
     ...(resume === null ? {} : { resume }),
   });
+  let contextTokens: number | undefined;
   const result = yield* Stream.fromAsyncIterable(turn, failure).pipe(
     Stream.tap(record),
+    Stream.tap((message) =>
+      Effect.sync(() => {
+        contextTokens = contextOf(message) ?? contextTokens;
+      }),
+    ),
     Stream.filter((message) => message.type === "result"),
+    Stream.tap(() => Queue.end(input)),
     Stream.runLast,
   );
   if (Option.isNone(result)) {
@@ -60,7 +89,7 @@ export const runTurn = Effect.fn("runTurn")(function* (
   if (value.subtype !== "success") {
     return yield* new BeanFailed({ message: value.errors.join("; ") || value.subtype });
   }
-  return { sessionId: value.session_id, reply: value.result };
+  return { sessionId: value.session_id, reply: value.result, contextTokens };
 }, Effect.scoped);
 
 const waitForever: AsyncIterable<SDKUserMessage> = {

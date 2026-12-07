@@ -13,6 +13,7 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { Beans } from "./beans.ts";
+import { Chats } from "./chats.ts";
 import { hostPort } from "./config.ts";
 import { Containers } from "./containers.ts";
 import { Database } from "./db.ts";
@@ -22,12 +23,13 @@ const Handlers = BeansRpcs.toLayer(
   Effect.gen(function* () {
     const beans = yield* Beans;
     const devices = yield* Devices;
+    const chats = yield* Chats;
     return {
       CreateBean: (input) => beans.create(input),
       UpdateBean: (input) => beans.update(input),
       ListBeans: () => beans.list,
       OpenChat: ({ bean }) => beans.open(bean),
-      SendMessage: ({ bean, text }) => beans.send(bean, text),
+      SendMessage: ({ bean, text, queue }) => chats.send(bean, text, queue ?? false),
       GetUsage: ({ bean }) => beans.usage(bean),
       CreatePairingCode: () => devices.createCode,
       ListDevices: () => devices.list,
@@ -68,6 +70,7 @@ export const Host = HttpRouter.serve(
   Layer.mergeAll(RpcServer.layerHttp({ group: BeansRpcs, path: "/rpc" }), Pair),
 ).pipe(
   Layer.provide([Handlers, Authenticate, RpcSerialization.layerJson]),
+  Layer.provide(Chats.layer),
   Layer.provide([Beans.layer, Devices.layer]),
   Layer.provide([Containers.layer, Database]),
   Layer.provide(

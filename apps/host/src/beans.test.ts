@@ -9,7 +9,8 @@ import { Database } from "./db.ts";
 import { TestHome } from "./testing.ts";
 
 const NoContainers = Layer.succeed(Containers)({
-  ensure: (chatId) => Effect.succeed(containerName(chatId)),
+  ensure: (chat) => Effect.succeed(containerName(chat.id)),
+  stop: () => Effect.void,
   spawnClaude: () => {
     throw new Error("Unit tests don't run claude");
   },

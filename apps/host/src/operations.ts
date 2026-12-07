@@ -1,6 +1,6 @@
 import { NodeSocket } from "@effect/platform-node";
 import { Authentication, BeanFailed, BeansRpcs, Operation } from "@beans/contracts";
-import { Console, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import { Console, Context, Effect, FileSystem, Layer, Option, Schema, SchemaAST } from "effect";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { Argument, Command, Flag } from "effect/cli";
 import { Headers } from "effect/http";
@@ -73,9 +73,11 @@ const call = (op: Op, payload: Payload) =>
   );
 
 const parameter = (name: string, schema: Codec) =>
-  schema.ast.context?.isOptional
-    ? Flag.String(name).pipe(Flag.withSchema(schema), Flag.optional)
-    : Argument.String(name).pipe(Argument.withSchema(schema));
+  !schema.ast.context?.isOptional
+    ? Argument.String(name).pipe(Argument.withSchema(schema))
+    : SchemaAST.isBoolean(schema.ast)
+      ? Flag.Boolean(name).pipe(Flag.withDefault(false))
+      : Flag.String(name).pipe(Flag.withSchema(schema), Flag.optional);
 
 const print = (op: Op, value: unknown) =>
   value === undefined
