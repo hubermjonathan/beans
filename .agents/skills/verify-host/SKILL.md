@@ -15,7 +15,7 @@ Covers `apps/host/src/bin.ts`, `apps/host/src/config.ts`, `apps/host/src/host.ts
    - A check that needs no turn gets a fresh home under `.scratch/verify/` and a port of its own.
    - A check that needs a turn needs a signed-in bean. Reuse a home from an earlier `scripts/smoke.sh` run, or run `BEANS_HOME=<home> scripts/smoke.sh`, which creates the bean `dev` and asks a person for one sign-in.
 2. Check that nothing listens on the port: `lsof -nP -iTCP:<port> -sTCP:LISTEN`. Run one host per port and one host per home. Two hosts on one home fight over its containers.
-3. Start the host from the worktree under test, in the background: `node apps/host/src/bin.ts up > <home>/host.log 2>&1 &`. Keep its PID. The first start builds the bean image and starts the `beans` colima VM.
+3. Make the home with `mkdir -p <home>`, then start the host from the worktree under test, in the background: `node apps/host/src/bin.ts up > <home>/host.log 2>&1 &`. Keep its PID. The first start builds the bean image and starts the `beans` colima VM.
 4. When you're done, stop it by its PID and check that the port is free.
 
 The host is up when `node apps/host/src/bin.ts bean list` answers.
@@ -31,7 +31,7 @@ The host is up when `node apps/host/src/bin.ts bean list` answers.
 
 - Docker commands need `DOCKER_CONTEXT=colima-beans`, or `colima-<profile>` for another `BEANS_COLIMA_PROFILE`.
 - A chat's container and its volume are both named `beans-chat-<chat id>`. Other homes own other `beans-*` containers and volumes. List them before and after, and leave them as they were.
-- The bean image has no `ps`. Use `docker top <container> -eo pid,args`.
+- Every host stops each `beans.chat` container in the VM that has been idle 30 minutes, whichever home owns it. A test host can stop another home's idle container.
 
 ## Compare with the base
 
