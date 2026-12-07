@@ -7,7 +7,7 @@ import {
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
 import { type Bean, BeanFailed, Usage } from "@beans/contracts";
-import { type Cause, Effect, Exit, Option, Queue, Stream } from "effect";
+import { type Cause, Effect, Option, Queue, Stream } from "effect";
 import { chatHome } from "./containers.ts";
 
 type Spawn = (options: SpawnOptions) => SpawnedProcess;
@@ -26,11 +26,7 @@ const options = (spawn: Spawn): Options => ({
 const session = (prompt: AsyncIterable<SDKUserMessage>, options: Options) =>
   Effect.acquireRelease(
     Effect.sync(() => query({ prompt, options })),
-    (session, exit) =>
-      Effect.promise(async () => {
-        if (Exit.hasInterrupts(exit)) await session.interrupt().catch(() => {});
-        session.close();
-      }),
+    (session) => Effect.sync(() => session.close()),
   );
 
 const contextOf = (message: SDKMessage) => {

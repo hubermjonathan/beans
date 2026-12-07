@@ -76,7 +76,7 @@ const parameter = (name: string, schema: Codec) =>
   !schema.ast.context?.isOptional
     ? Argument.String(name).pipe(Argument.withSchema(schema))
     : SchemaAST.isBoolean(schema.ast)
-      ? Flag.Boolean(name)
+      ? Flag.Boolean(name).pipe(Flag.withDefault(false))
       : Flag.String(name).pipe(Flag.withSchema(schema), Flag.optional);
 
 const print = (op: Op, value: unknown) =>
