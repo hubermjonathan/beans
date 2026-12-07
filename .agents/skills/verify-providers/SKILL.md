@@ -19,7 +19,7 @@ A provider runs each turn in the chat's container. Claude runs through the Agent
 - **Events:** `turn_events` records each Claude SDK message by its `type`, and each Codex notification by its method, such as `turn/completed`.
 - **Steering:** on Codex, a second `chat send` during a turn calls `turn/steer`, and `turn_events` gets one `turn/completed` for the turn. Use the long turn from the `verify-chats` skill.
 - **Memory:** Codex gets the image's memory file as developer instructions, with each `@~/` line replaced by that file's text, then the bean's instructions. A fact in `~/memory.md` reaches a new thread.
-- **Usage:** on Codex, `beans usage` shows the 300-minute window as `fiveHour` and the 10,080-minute window as `sevenDay`. A Codex turn's `cost` counts tokens, because Codex reports no price, so shares on Codex split by tokens.
+- **Usage:** `beans usage <bean>` prints `fiveHour` and `sevenDay`. Each is a window with `utilization` and `resetsAt`, or null when the account reports none. On Codex, `fiveHour` is the 300-minute window and `sevenDay` the 10,080-minute window. A Codex turn's `cost` counts tokens, because Codex reports no price, so shares on Codex split by tokens.
 - **Switching:** `beans bean update <bean> --provider codex` on a chat with a session first runs a `host` turn that saves memory, then clears `chats.session_id` and `chats.context_tokens`. The next turn starts a new thread on the new provider and knows the saved facts.
 
 ## Talk to the app server
