@@ -107,9 +107,11 @@ export class Lifecycle extends Context.Service<
         }).pipe(Effect.onError(() => fs.remove(partial, { recursive: true }).pipe(Effect.ignore)));
         yield* fs.remove(path, { recursive: true }).pipe(Effect.ignore);
         yield* fs.rename(partial, path);
-        const days = (yield* fs.readDirectory(backups)).filter((name) => backupDay.test(name));
-        for (const day of days.toSorted().slice(0, -keptBackups)) {
-          yield* fs.remove(`${backups}/${day}`, { recursive: true });
+        const entries = yield* fs.readDirectory(backups);
+        const days = entries.filter((name) => backupDay.test(name)).toSorted();
+        const stale = entries.filter((name) => name.endsWith(".partial"));
+        for (const name of [...days.slice(0, -keptBackups), ...stale]) {
+          yield* fs.remove(`${backups}/${name}`, { recursive: true });
         }
         return { path };
       }).pipe(

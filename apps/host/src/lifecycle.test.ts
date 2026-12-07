@@ -77,9 +77,11 @@ describe("Lifecycle", () => {
         });
       }
       yield* fs.makeDirectory(`${backups}/notes`);
+      yield* fs.makeDirectory(`${backups}/1960-01-01.partial`);
       const { path } = yield* (yield* Lifecycle).backup;
       const left = (yield* fs.readDirectory(backups)).toSorted();
       expect(left).toHaveLength(15);
+      expect(left).not.toContain("1960-01-01.partial");
       expect(left).not.toContain("1960-01-01");
       expect(left).not.toContain("1960-01-02");
       expect(left).toContain("notes");
