@@ -1,18 +1,12 @@
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { BeanExists, BeanNotFound } from "@beans/contracts";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Beans } from "./beans.ts";
 import { containerName, Containers } from "./containers.ts";
 import { Database } from "./db.ts";
-
-const TestHome = Layer.unwrap(
-  Effect.gen(function* () {
-    const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
-    return ConfigProvider.layer(ConfigProvider.fromUnknown({ BEANS_HOME: home }));
-  }),
-);
+import { TestHome } from "./testing.ts";
 
 const NoContainers = Layer.succeed(Containers)({
   ensure: (chatId) => Effect.succeed(containerName(chatId)),

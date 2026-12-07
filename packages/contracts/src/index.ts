@@ -1,5 +1,5 @@
 import { Context, Schema, Struct } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc";
 
 export const BeanName = Schema.String.pipe(
   Schema.check(
@@ -84,6 +84,42 @@ export class BeanFailed extends Schema.TaggedError<BeanFailed>()("BeanFailed", {
 
 const BeanError = Schema.Union([BeanNotFound, BeanFailed]);
 
+export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {
+  override get message() {
+    return "This device isn't paired with the host";
+  }
+}
+
+export class Authentication extends RpcMiddleware.Service<Authentication>()(
+  "@beans/contracts/Authentication",
+  { error: Unauthorized, requiredForClient: true },
+) {}
+
+export const pairingCodeAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export class PairingCode extends Schema.Class<PairingCode>("PairingCode")({
+  code: Schema.String,
+  expiresAt: Schema.String,
+}) {}
+
+export const PairRequest = Schema.Struct({ code: Schema.String, label: Schema.String });
+
+export const PairResponse = Schema.Struct({ token: Schema.String });
+
+export class Device extends Schema.Class<Device>("Device")({
+  id: Schema.String,
+  label: Schema.String,
+  createdAt: Schema.String,
+}) {}
+
+export class DeviceNotFound extends Schema.TaggedError<DeviceNotFound>()("DeviceNotFound", {
+  id: Schema.String,
+}) {
+  override get message() {
+    return `There's no device with the ID ${this.id}`;
+  }
+}
+
 export class Operation extends Context.Service<
   Operation,
   { readonly cli: string; readonly description: string }
@@ -131,4 +167,16 @@ export class BeansRpcs extends RpcGroup.make(
     cli: "usage",
     description: "Show how much of the Claude limits the bean's account has used",
   }),
-) {}
+  Rpc.make("CreatePairingCode", { success: PairingCode }).annotate(Operation, {
+    cli: "device code",
+    description: "Make a code that pairs one device with this host. It works once, for 10 minutes",
+  }),
+  Rpc.make("ListDevices", { success: Schema.Array(Device) }).annotate(Operation, {
+    cli: "device list",
+    description: "List the devices paired with this host",
+  }),
+  Rpc.make("RemoveDevice", { payload: { id: Schema.String }, error: DeviceNotFound }).annotate(
+    Operation,
+    { cli: "device remove", description: "Unpair a device, which signs it out at once" },
+  ),
+).middleware(Authentication) {}
