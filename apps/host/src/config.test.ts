@@ -1,7 +1,7 @@
 import * as NodeOS from "node:os";
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect } from "effect";
-import { beansHome } from "./home.ts";
+import { beansHome } from "./config.ts";
 
 describe("beansHome", () => {
   it.effect("defaults to ~/.beans", () =>

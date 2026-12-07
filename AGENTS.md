@@ -14,6 +14,8 @@
 
 CI runs `pnpm fmt:check`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`. Run them before you push. `pnpm fmt` fixes formatting.
 
+CI can't sign in to Claude, so it never runs a bean. After a change to the host, containers, the image, providers, or sign-in, also run `scripts/smoke.sh`, which needs colima and one sign-in.
+
 ## Commits and pull requests
 
 Work on a branch and merge through a pull request. A commit subject is `<scope>: <description>`, 50 characters at most, where the scope is the app, package, or area it touches.
