@@ -14,7 +14,11 @@
 
 CI runs `pnpm fmt:check`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`. Run them before you push. `pnpm fmt` fixes formatting.
 
-CI can't sign in to Claude, so it never runs a bean. After a change to the host, containers, the image, providers, or sign-in, also run `scripts/smoke.sh`, which needs colima and one sign-in.
+CI can't sign in to a provider, so it never runs a bean. The `verify-*` skills in `.agents/skills` cover the rest, one skill per area of Beans, each with its checks on a real host, its probes, and its traps.
+
+- **Before you push,** invoke the skill of each area the change touches, and prove each claim with it.
+- **Keep the skills true in the same pull request.** Add a check for new behavior, change the check for changed behavior, and add each trap you hit while verifying. A new area gets a new skill.
+- `apps/host/src/skills.test.ts` fails when a source file belongs to no skill or a skill names a path that doesn't exist.
 
 ## Commits and pull requests
 
