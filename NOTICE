@@ -9,3 +9,20 @@ tsconfig.effect.json   tsconfig.effect.json   400ee5fe05dc9073db236082dce9391766
 vite.config.ts         vite.config.ts         400ee5fe05dc9073db236082dce93917669631a6  (reduced to the format, lint, and test settings Beans uses)
 patches/@effect__vitest@4.2.0.patch   patches/@effect__vitest@4.2.0.patch   400ee5fe05dc9073db236082dce93917669631a6
 pnpm-workspace.yaml    pnpm-workspace.yaml    400ee5fe05dc9073db236082dce93917669631a6  (reduced to the entries Beans uses)
+packages/effect-codex-app-server/src/client.ts   packages/effect-codex-app-server/src/client.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/client.test.ts   packages/effect-codex-app-server/src/client.test.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/errors.ts   packages/effect-codex-app-server/src/errors.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/protocol.ts   packages/effect-codex-app-server/src/protocol.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/protocol.test.ts   packages/effect-codex-app-server/src/protocol.test.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/schema.ts   packages/effect-codex-app-server/src/schema.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/schema.test.ts   packages/effect-codex-app-server/src/schema.test.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_internal/shared.ts   packages/effect-codex-app-server/src/_internal/shared.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_internal/shared.test.ts   packages/effect-codex-app-server/src/_internal/shared.test.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_internal/stdio.ts   packages/effect-codex-app-server/src/_internal/stdio.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_internal/stdio.test.ts   packages/effect-codex-app-server/src/_internal/stdio.test.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_generated/meta.gen.ts   packages/effect-codex-app-server/src/_generated/meta.gen.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_generated/namespaces.gen.ts   packages/effect-codex-app-server/src/_generated/namespaces.gen.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/src/_generated/schema.gen.ts   packages/effect-codex-app-server/src/_generated/schema.gen.ts   0e82795b8dca96ca277e55c88303253da5225fa8
+packages/effect-codex-app-server/test/fixtures/codex-app-server-mock-peer.ts   packages/effect-codex-app-server/test/fixtures/codex-app-server-mock-peer.ts   0e82795b8dca96ca277e55c88303253da5225fa8  (removed a lint directive for a rule only T3 Code has)
+packages/effect-codex-app-server/package.json   packages/effect-codex-app-server/package.json   0e82795b8dca96ca277e55c88303253da5225fa8  (reduced to the exports and scripts Beans uses)
+packages/effect-codex-app-server/tsconfig.json   packages/effect-codex-app-server/tsconfig.json   0e82795b8dca96ca277e55c88303253da5225fa8  (without the scripts folder, which Beans doesn't copy)

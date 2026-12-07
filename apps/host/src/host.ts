@@ -30,7 +30,7 @@ const Handlers = BeansRpcs.toLayer(
     const lifecycle = yield* Lifecycle;
     return {
       CreateBean: (input) => beans.create(input),
-      UpdateBean: (input) => beans.update(input),
+      UpdateBean: (input) => chats.update(input),
       ListBeans: () => beans.list,
       OpenChat: ({ bean }) => beans.open(bean),
       SendMessage: ({ bean, text, queue }) => chats.send(bean, text, queue ?? false),

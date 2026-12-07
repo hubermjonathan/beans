@@ -16,4 +16,7 @@ export const NoContainers = Layer.succeed(Containers)({
   spawnClaude: () => {
     throw new Error("Unit tests don't run claude");
   },
+  spawnCodex: Effect.fn("NoContainers.spawnCodex")(() =>
+    Effect.die(new Error("Unit tests don't run codex")),
+  ),
 });

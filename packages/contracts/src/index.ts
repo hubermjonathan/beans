@@ -22,7 +22,7 @@ export const Color = Schema.Literals([
   "magenta",
   "ink",
 ]);
-export const Provider = Schema.Literals(["claude"]);
+export const Provider = Schema.Literals(["claude", "codex"]);
 export const Effort = Schema.Literals(["default", "low", "medium", "high", "xhigh", "max"]);
 
 const settings = {
@@ -183,7 +183,7 @@ export class BeansRpcs extends RpcGroup.make(
   }),
   Rpc.make("OpenChat", {
     payload: { bean: Schema.String },
-    success: Schema.Struct({ container: Schema.String }),
+    success: Schema.Struct({ container: Schema.String, provider: Provider }),
     error: BeanError,
   }).annotate(Operation, {
     cli: "chat open",

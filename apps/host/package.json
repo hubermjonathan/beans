@@ -11,7 +11,8 @@
     "@beans/contracts": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "effect-codex-app-server": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

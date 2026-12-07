@@ -1,4 +1,11 @@
-import { BeanAsleep, BeanFailed, type BeanNotFound } from "@beans/contracts";
+import {
+  type Bean,
+  BeanAsleep,
+  type BeanChanges,
+  type BeanExists,
+  BeanFailed,
+  type BeanNotFound,
+} from "@beans/contracts";
 import {
   type Cause,
   Context,
@@ -15,7 +22,8 @@ import {
 } from "effect";
 import { SqlClient } from "effect/sql";
 import { Beans, type Chat } from "./beans.ts";
-import { runTurn } from "./claude.ts";
+import * as claude from "./claude.ts";
+import * as codex from "./codex.ts";
 import { Containers } from "./containers.ts";
 
 const turnLimit = Duration.minutes(30);
@@ -23,7 +31,7 @@ const compactBeforeTurnAbove = 160_000;
 const compactWhenIdleAbove = 100_000;
 const idleBeforeCompaction = Duration.minutes(30);
 const saveMemory =
-  "Your context is about to be compacted. Save anything from this conversation that's worth keeping to memory now. Reply with only: saved";
+  "Your context is about to be compacted or cleared. Save anything from this conversation that's worth keeping to memory now. Reply with only: saved";
 
 const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -50,6 +58,7 @@ export class Chats extends Context.Service<
       bean: string,
       use: (chat: Chat) => Effect.Effect<A, E>,
     ): Effect.Effect<A, E | BeanNotFound>;
+    update(changes: typeof BeanChanges.Type): Effect.Effect<Bean, BeanNotFound | BeanExists>;
   }
 >()("@beans/host/chats") {
   static readonly layer = Layer.effect(
@@ -74,30 +83,34 @@ export class Chats extends Context.Service<
           Effect.orDie,
         );
 
+      const sessionOf = (chatId: string) =>
+        sql<{ sessionId: string | null }>`
+          SELECT session_id AS sessionId FROM chats WHERE id = ${chatId}
+        `.pipe(
+          Effect.map(([row]) => row?.sessionId ?? null),
+          Effect.orDie,
+        );
+
       const turn = Effect.fn("Chats.turn")(function* (chat: Chat, role: Role, text: string) {
         const startedAt = DateTime.formatIso(yield* DateTime.now);
         const messageId = yield* addMessage(chat.id, role, text);
-        const [row] = yield* sql<{ sessionId: string | null }>`
-          SELECT session_id AS sessionId FROM chats WHERE id = ${chat.id}
-        `.pipe(Effect.orDie);
         yield* containers.ensure(chat);
         const current: Live = {
           input: yield* Queue.unbounded<string, Cause.Done>(),
           reply: yield* Deferred.make<string, BeanFailed>(),
         };
         if (role !== "host") live.set(chat.id, current);
-        const result = yield* runTurn(
-          containers.spawnClaude(chat.id),
-          chat.bean,
-          row?.sessionId ?? null,
-          current.input,
-          text,
-          Effect.fn("Chats.record")(function* (event) {
-            yield* sql`
-              INSERT INTO turn_events (message_id, type, payload)
-              VALUES (${messageId}, ${event.type}, ${yield* toJson(event)})
-            `;
-          }, Effect.orDie),
+        const record = Effect.fn("Chats.record")(function* (event: { readonly type: string }) {
+          yield* sql`
+            INSERT INTO turn_events (message_id, type, payload)
+            VALUES (${messageId}, ${event.type}, ${yield* toJson(event)})
+          `;
+        }, Effect.orDie);
+        const args = [chat.bean, yield* sessionOf(chat.id), current.input, text, record] as const;
+        const result = yield* (
+          chat.bean.provider === "codex"
+            ? codex.runTurn(containers.spawnCodex(chat.id), ...args)
+            : claude.runTurn(containers.spawnClaude(chat.id), ...args)
         ).pipe(
           Effect.timeoutOrElse({
             duration: turnLimit,
@@ -209,6 +222,28 @@ export class Chats extends Context.Service<
         ),
 
         exclusive,
+
+        update: Effect.fn("Chats.update")(function* (changes: typeof BeanChanges.Type) {
+          const { provider } = changes;
+          if (provider === undefined) return yield* beans.update(changes);
+          return yield* exclusive(changes.bean, (chat) =>
+            Effect.gen(function* () {
+              if (chat.bean.provider !== provider) {
+                if ((yield* sessionOf(chat.id)) !== null) {
+                  yield* turn(chat, "host", saveMemory).pipe(
+                    Effect.catch((error) =>
+                      Effect.logWarning(`${chat.bean.name} couldn't save memory`, error),
+                    ),
+                  );
+                }
+                yield* sql`UPDATE chats SET session_id = NULL, context_tokens = 0 WHERE id = ${chat.id}`.pipe(
+                  Effect.orDie,
+                );
+              }
+              return yield* beans.update(changes);
+            }),
+          );
+        }),
       });
     }),
   );

@@ -5,12 +5,14 @@ import {
   BeanNotFound,
   type BeanChanges,
   type NewBean,
+  type Provider,
   Usage,
 } from "@beans/contracts";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
-import { readUsage } from "./claude.ts";
+import * as claude from "./claude.ts";
+import * as codex from "./codex.ts";
 import { Containers } from "./containers.ts";
 
 export interface Chat {
@@ -25,7 +27,12 @@ export class Beans extends Context.Service<
     create(input: typeof NewBean.Type): Effect.Effect<Bean, BeanExists>;
     update(input: typeof BeanChanges.Type): Effect.Effect<Bean, BeanNotFound | BeanExists>;
     readonly list: Effect.Effect<ReadonlyArray<Bean>>;
-    open(bean: string): Effect.Effect<{ container: string }, BeanNotFound | BeanFailed>;
+    open(
+      bean: string,
+    ): Effect.Effect<
+      { container: string; provider: typeof Provider.Type },
+      BeanNotFound | BeanFailed
+    >;
     chat(bean: string): Effect.Effect<Chat, BeanNotFound>;
     usage(bean: string): Effect.Effect<Usage, BeanNotFound | BeanFailed>;
     share(bean: string): Effect.Effect<{ readonly share: number; readonly until: string | null }>;
@@ -130,7 +137,8 @@ export class Beans extends Context.Service<
         ),
 
         open: Effect.fn("Beans.open")(function* (bean: string) {
-          return { container: yield* containers.ensure(yield* chat(bean)) };
+          const found = yield* chat(bean);
+          return { container: yield* containers.ensure(found), provider: found.bean.provider };
         }),
 
         chat,
@@ -138,7 +146,9 @@ export class Beans extends Context.Service<
         usage: Effect.fn("Beans.usage")(function* (bean: string) {
           const found = yield* chat(bean);
           yield* containers.ensure(found);
-          const account = yield* readUsage(containers.spawnClaude(found.id));
+          const account = yield* found.bean.provider === "codex"
+            ? codex.readUsage(containers.spawnCodex(found.id), bean)
+            : claude.readUsage(containers.spawnClaude(found.id));
           return new Usage({ ...account, share: (yield* share(bean)).share, cap: found.bean.cap });
         }),
 

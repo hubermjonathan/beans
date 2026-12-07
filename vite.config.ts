@@ -37,6 +37,7 @@ export default defineConfig({
       "unicorn/consistent-function-scoping": "off",
       "eslint/no-shadow": "off",
       "eslint/no-await-in-loop": "off",
+      "eslint/no-underscore-dangle": "off",
     },
   },
 });

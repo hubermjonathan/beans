@@ -20,10 +20,12 @@ To talk to a bean, start the host in one terminal and use the CLI in another:
 ```sh
 pnpm beans up                       # starts the `beans` colima VM, builds the bean image, and serves on localhost:7171
 pnpm beans bean create dev
-pnpm beans sign-in dev              # runs `claude auth login` in the bean's container
+pnpm beans sign-in dev              # runs `claude auth login`, or `codex login --device-auth`, in the bean's container
 pnpm beans chat send dev "hello"
 pnpm beans bean update dev --effort high
 ```
+
+A bean runs on Claude until you set `--provider codex`. A session can't move between providers, so switching saves the bean's memory and then starts a new session. Each chat signs in to each provider once. Codex reads the same memory files as Claude: the host sends them to Codex as developer instructions on every turn.
 
 Each bean has a `cap`: the share of the account's weekly limit it may use, from 1 to 100 percent. The host charges each turn's rise in weekly use to the beans whose turns on the same provider overlapped it, split by their cost. A bean at its cap sleeps until the week resets. `pnpm beans usage dev` shows its share and cap.
 

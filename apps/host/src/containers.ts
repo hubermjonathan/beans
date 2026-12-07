@@ -2,7 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import type { SpawnedProcess, SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 import { BeanFailed } from "@beans/contracts";
-import { Clock, Context, Duration, Effect, Layer, Schedule, Stream } from "effect";
+import { Clock, Context, Duration, Effect, Layer, Schedule, type Scope, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { colimaProfile, dockerEnv } from "./config.ts";
 
@@ -24,6 +24,9 @@ export class Containers extends Context.Service<
       readonly beanId: string;
     }): Effect.Effect<string, BeanFailed>;
     spawnClaude(chatId: string): (options: SpawnOptions) => SpawnedProcess;
+    spawnCodex(
+      chatId: string,
+    ): Effect.Effect<ChildProcessSpawner.ChildProcessHandle, BeanFailed, Scope.Scope>;
     stop(chatId: string): Effect.Effect<void, BeanFailed>;
     copyVolume(volume: string, to: string): Effect.Effect<void, BeanFailed>;
     remove(names: ReadonlyArray<string>): Effect.Effect<void, BeanFailed>;
@@ -144,6 +147,18 @@ export class Containers extends Context.Service<
             },
           );
         },
+
+        spawnCodex: Effect.fn("Containers.spawnCodex")(
+          (chatId: string) =>
+            spawner.spawn(
+              ChildProcess.make(
+                "docker",
+                ["exec", "--interactive", containerName(chatId), "codex", "app-server"],
+                { env, extendEnv: true },
+              ),
+            ),
+          Effect.mapError((cause) => new BeanFailed({ message: cause.message })),
+        ),
 
         copyVolume: Effect.fn("Containers.copyVolume")((volume: string, to: string) =>
           run("bash", [

@@ -32,19 +32,22 @@ const mcp = Command.make("mcp", {}, () =>
   Layer.launch(McpStdio).pipe(Effect.provideService(Logger.LogToStderr, true)),
 ).pipe(Command.withDescription("Serve every operation as an MCP tool over stdio"));
 
+const signInCommands = {
+  claude: { status: ["claude", "auth", "status"], login: ["claude", "auth", "login"] },
+  codex: { status: ["codex", "login", "status"], login: ["codex", "login", "--device-auth"] },
+};
+
 const signIn = Command.make("sign-in", { bean }, ({ bean }) =>
   Effect.gen(function* () {
-    const { container } = yield* withHost((host) => host.OpenChat({ bean }));
-    if ((yield* docker(["exec", container, "claude", "auth", "status"], false)) === 0) {
+    const { container, provider } = yield* withHost((host) => host.OpenChat({ bean }));
+    const { status, login } = signInCommands[provider];
+    if ((yield* docker(["exec", container, ...status], false)) === 0) {
       return yield* Console.log(`${bean} is signed in`);
     }
-    const code = yield* docker(
-      ["exec", "--interactive", "--tty", container, "claude", "auth", "login"],
-      true,
-    );
+    const code = yield* docker(["exec", "--interactive", "--tty", container, ...login], true);
     if (code !== 0) return yield* new BeanFailed({ message: `Sign-in for ${bean} didn't finish` });
   }),
-).pipe(Command.withDescription("Sign a bean's chat in to Claude"));
+).pipe(Command.withDescription("Sign a bean's chat in to its provider, Claude or Codex"));
 
 const shell = Command.make("shell", { bean }, ({ bean }) =>
   withHost((host) => host.OpenChat({ bean })).pipe(
