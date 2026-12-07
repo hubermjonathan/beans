@@ -5,13 +5,13 @@ description: Verify a change to how Beans measures usage or caps a bean's share 
 
 # Verify usage
 
-Covers `apps/host/src/beans.ts`, which holds the share query, and `apps/host/src/claude.ts`, which takes the readings.
+Covers `apps/host/src/beans.ts`, which holds the share query, and `apps/host/src/claude.ts` and `apps/host/src/codex.ts`, which take the readings.
 
 Each turn writes a `turns` row with the provider, its start and end, the account's seven-day use before and after (`used_before` and `used_after`), when the week resets, and the turn's cost. A bean's share is its part of the week's rise in use. Once the share reaches the bean's `cap`, its next turn fails with `BeanAsleep`. Check readings on a host from the `verify-host` skill with a signed-in bean.
 
 ## Check a claim
 
-- **Readings:** after a turn, its `turns` row has the `resets_at` that `beans usage` shows, and a `cost` that is the turn's own: the rise in the session's `total_cost_usd`, not the running total in the `result` event.
+- **Readings:** after a turn, its `turns` row has the `resets_at` that `beans usage` shows, and a `cost` that is the turn's own. On Claude, that's the rise in the session's `total_cost_usd`, not the running total in the `result` event.
 - **Background tasks:** a turn that starts a background task gets two `result` events in `turn_events` and one `turns` row, costed from the last result.
 - **Failed reading:** a turn whose usage read fails still replies and writes no `turns` row. Make the read fail in a throwaway copy.
 - **Share:** `usage.test.ts` checks the share rules on a temporary database. Add a case there for a new rule. The rules:
@@ -25,4 +25,4 @@ Each turn writes a `turns` row with the provider, its start and end, the account
 
 - Claude's before reading comes from a cache that can be minutes old, and its after reading is a whole percent. One turn's `used_before` rarely equals the previous turn's `used_after`.
 - After a turn's input ends, a usage read on a later `result` fails with "Query closed before response received". A turn with a background task has a later result, so it keeps the last reading that worked.
-- The seven-day reading counts the whole account. A person's own Claude use during a turn adds to that turn's rise.
+- The seven-day reading counts the whole account. A person's own use of the account during a turn adds to that turn's rise.

@@ -1,13 +1,13 @@
 ---
 name: verify-chats
-description: Verify a change to how a bean runs a turn, its chat container, or the bean image, with real turns on a signed-in bean. Use when a change touches Claude turns, steering, memory, compaction, sign-in, usage, containers, or the image.
+description: Verify a change to how a bean runs a turn, its chat container, or the bean image, with real turns on a signed-in bean. Use when a change touches turns, steering, memory, compaction, containers, or the image.
 ---
 
 # Verify chats
 
-Covers `apps/host/src/chats.ts`, `apps/host/src/claude.ts`, `apps/host/src/containers.ts`, and `images/bean/`.
+Covers `apps/host/src/chats.ts`, `apps/host/src/containers.ts`, and `images/bean/`.
 
-Unit tests replace containers and Claude with fakes, so every claim here needs a real turn on a signed-in bean, on a host from the `verify-host` skill.
+Unit tests replace containers and providers with fakes, so every claim here needs a real turn on a signed-in bean, on a host from the `verify-host` skill. The `verify-providers` skill covers what differs between Claude and Codex.
 
 ## Run the smoke test
 
@@ -22,9 +22,7 @@ Run `scripts/smoke.sh` after any change in this area. It starts a host, signs in
 - **Time limit:** the host stops a turn after 30 minutes by stopping its container. Lower `turnLimit` in a throwaway copy and ask the bean to run `head -c 250G /dev/zero | sha256sum`. The send fails with "The turn stopped after 30 minutes", and the next send starts a new container.
 - **Containers:** `chat open` starts the chat's container and prints its name. `docker inspect` shows the `beans.chat` label, the 1536 MB memory limit, and the chat's volume at `/home/node`. Each start creates the container again from the current image, with the chat's volume and the bean's volume at `/home/node/shared`.
 - **Idle stop:** the host stops a chat's container after 30 idle minutes. A container is busy while `docker top` shows more than its two idle processes. `docker exec --detach <container> sleep 600` makes it busy without a turn.
-- **Image:** the host builds `images/bean` when it starts. `docker run --rm beans/bean claude --version` shows the version a bump installed.
-- **Sign-in:** `beans sign-in <bean>` says the bean is signed in when it is. Otherwise it runs `claude auth login` in the container, which needs a person.
-- **Usage:** `beans usage <bean>` prints `fiveHour` and `sevenDay`, each with a `utilization` number.
+- **Image:** the host builds `images/bean` when it starts. `docker run --rm beans/bean claude --version`, or `codex --version`, shows the version a bump installed.
 
 ## Traps
 
