@@ -14,7 +14,7 @@ const initAndSleep = 2;
 
 export const containerName = (chatId: string) => `beans-chat-${chatId}`;
 export const sharedVolume = (beanId: string) => `beans-bean-${beanId}`;
-const leftOutOfCopies = [".claude", ".claude.json", ".codex", ".cache", ".config", ".npm"];
+export const loginsAndCaches = [".claude", ".claude.json", ".codex", ".cache", ".config", ".npm"];
 
 export class Containers extends Context.Service<
   Containers,
@@ -28,7 +28,11 @@ export class Containers extends Context.Service<
       chatId: string,
     ): Effect.Effect<ChildProcessSpawner.ChildProcessHandle, BeanFailed, Scope.Scope>;
     stop(chatId: string): Effect.Effect<void, BeanFailed>;
-    copyVolume(volume: string, to: string): Effect.Effect<void, BeanFailed>;
+    copyVolume(
+      volume: string,
+      to: string,
+      leaveOut: ReadonlyArray<string>,
+    ): Effect.Effect<void, BeanFailed>;
     remove(names: ReadonlyArray<string>): Effect.Effect<void, BeanFailed>;
   }
 >()("@beans/host/containers") {
@@ -160,16 +164,17 @@ export class Containers extends Context.Service<
           Effect.mapError((cause) => new BeanFailed({ message: cause.message })),
         ),
 
-        copyVolume: Effect.fn("Containers.copyVolume")((volume: string, to: string) =>
-          run("bash", [
-            "-c",
-            'set -o pipefail; mkdir -p "$2" && docker run --rm --volume="$1:/from:ro" --entrypoint=tar "$3" -C /from "${@:4}" -cf - . | tar -xf - -C "$2"',
-            "bash",
-            volume,
-            to,
-            image,
-            ...leftOutOfCopies.map((path) => `--exclude=./${path}`),
-          ]).pipe(Effect.asVoid),
+        copyVolume: Effect.fn("Containers.copyVolume")(
+          (volume: string, to: string, leaveOut: ReadonlyArray<string>) =>
+            run("bash", [
+              "-c",
+              'set -o pipefail; docker volume inspect "$1" >/dev/null 2>&1 || exit 0; mkdir -p "$2" && docker run --rm --volume="$1:/from:ro" --entrypoint=tar "$3" -C /from "${@:4}" -cf - . | tar -xf - -C "$2"',
+              "bash",
+              volume,
+              to,
+              image,
+              ...leaveOut.map((path) => `--exclude=./${path}`),
+            ]).pipe(Effect.asVoid),
         ),
 
         remove: Effect.fn("Containers.remove")(function* (names) {
