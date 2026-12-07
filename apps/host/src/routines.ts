@@ -40,7 +40,7 @@ export class Routines extends Context.Service<
             );
           }
         }
-      }).pipe(Effect.repeat(Schedule.cron("* * * * *")), Effect.forkScoped);
+      }).pipe(Effect.schedule(Schedule.cron("* * * * *")), Effect.forkScoped);
 
       return Routines.of({
         create: Effect.fn("Routines.create")(function* (bean, schedule, prompt) {
