@@ -152,12 +152,17 @@ export class BeansRpcs extends RpcGroup.make(
     description: "Start the container for a bean's chat and return its name",
   }),
   Rpc.make("SendMessage", {
-    payload: { bean: Schema.String, text: Schema.String },
+    payload: {
+      bean: Schema.String,
+      text: Schema.String,
+      queue: Schema.optionalKey(Schema.Boolean),
+    },
     success: Schema.String,
     error: BeanError,
   }).annotate(Operation, {
     cli: "chat send",
-    description: "Send a message to a bean and return its reply",
+    description:
+      "Send a message to a bean and return its reply. A message sent during a turn steers that turn, unless queue holds it for the next turn",
   }),
   Rpc.make("GetUsage", {
     payload: { bean: Schema.String },

@@ -10,10 +10,14 @@ import {
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
-import { readUsage, runTurn } from "./claude.ts";
+import { readUsage } from "./claude.ts";
 import { Containers } from "./containers.ts";
 
-const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+export interface Chat {
+  readonly id: string;
+  readonly beanId: string;
+  readonly bean: Bean;
+}
 
 export class Beans extends Context.Service<
   Beans,
@@ -22,7 +26,7 @@ export class Beans extends Context.Service<
     update(input: typeof BeanChanges.Type): Effect.Effect<Bean, BeanNotFound | BeanExists>;
     readonly list: Effect.Effect<ReadonlyArray<Bean>>;
     open(bean: string): Effect.Effect<{ container: string }, BeanNotFound | BeanFailed>;
-    send(bean: string, text: string): Effect.Effect<string, BeanNotFound | BeanFailed>;
+    chat(bean: string): Effect.Effect<Chat, BeanNotFound>;
     usage(bean: string): Effect.Effect<Usage, BeanNotFound | BeanFailed>;
   }
 >()("@beans/host/beans") {
@@ -50,20 +54,23 @@ export class Beans extends Context.Service<
         if (taken) return yield* new BeanExists({ bean: name });
       });
 
-      const chatOf = Effect.fn("Beans.chatOf")(function* (bean: string) {
-        const [chat] = yield* sql<{ id: string; sessionId: string | null }>`
-          SELECT id, session_id AS sessionId FROM chats WHERE bean = ${bean}
+      const chat = Effect.fn("Beans.chat")(function* (name: string) {
+        const bean = yield* find(name);
+        const [row] = yield* sql<{ id: string; beanId: string }>`
+          SELECT chats.id, beans.id AS beanId FROM chats JOIN beans ON beans.name = chats.bean
+          WHERE chats.bean = ${name}
         `.pipe(Effect.orDie);
-        return chat ?? (yield* new BeanNotFound({ bean }));
+        return { ...row!, bean };
       });
 
       return Beans.of({
         create: Effect.fn("Beans.create")(function* (input) {
           yield* mustBeFree(input.name);
           const chatId = yield* random.uuidV4();
+          const id = yield* random.uuidV4();
           yield* sql
             .withTransaction(
-              sql`INSERT INTO beans ${sql.insert(input)}`.pipe(
+              sql`INSERT INTO beans ${sql.insert({ ...input, id })}`.pipe(
                 Effect.andThen(sql`INSERT INTO chats (id, bean) VALUES (${chatId}, ${input.name})`),
               ),
             )
@@ -96,42 +103,15 @@ export class Beans extends Context.Service<
         ),
 
         open: Effect.fn("Beans.open")(function* (bean: string) {
-          const chat = yield* chatOf(bean);
-          return { container: yield* containers.ensure(chat.id) };
+          return { container: yield* containers.ensure(yield* chat(bean)) };
         }),
 
-        send: Effect.fn("Beans.send")(function* (bean: string, text: string) {
-          const settings = yield* find(bean);
-          const chat = yield* chatOf(bean);
-          yield* containers.ensure(chat.id);
-          const [message] = yield* sql<{ id: number }>`
-            INSERT INTO messages (chat_id, role, text) VALUES (${chat.id}, 'user', ${text}) RETURNING id
-          `.pipe(Effect.orDie);
-          const turn = yield* runTurn(
-            containers.spawnClaude(chat.id),
-            settings,
-            chat.sessionId,
-            text,
-            Effect.fn("Beans.recordEvent")(function* (event) {
-              yield* sql`
-                INSERT INTO turn_events (message_id, type, payload)
-                VALUES (${message!.id}, ${event.type}, ${yield* toJson(event)})
-              `;
-            }, Effect.orDie),
-          );
-          yield* sql`UPDATE chats SET session_id = ${turn.sessionId} WHERE id = ${chat.id}`.pipe(
-            Effect.andThen(
-              sql`INSERT INTO messages (chat_id, role, text) VALUES (${chat.id}, 'bean', ${turn.reply})`,
-            ),
-            Effect.orDie,
-          );
-          return turn.reply;
-        }),
+        chat,
 
         usage: Effect.fn("Beans.usage")(function* (bean: string) {
-          const chat = yield* chatOf(bean);
-          yield* containers.ensure(chat.id);
-          return yield* readUsage(containers.spawnClaude(chat.id));
+          const found = yield* chat(bean);
+          yield* containers.ensure(found);
+          return yield* readUsage(containers.spawnClaude(found.id));
         }),
       });
     }),

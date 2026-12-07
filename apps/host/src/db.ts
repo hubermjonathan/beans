@@ -50,6 +50,14 @@ const migrations = SqliteMigrator.fromRecord({
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
     )`;
   }),
+  "0004_turns": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE beans ADD COLUMN id TEXT`;
+    yield* sql`UPDATE beans SET id = lower(hex(randomblob(16)))`;
+    yield* sql`CREATE UNIQUE INDEX beans_id ON beans (id)`;
+    yield* sql`ALTER TABLE chats ADD COLUMN context_tokens INTEGER NOT NULL DEFAULT 0`;
+    yield* sql`ALTER TABLE chats ADD COLUMN last_turn_at TEXT`;
+  }),
 });
 
 export const Database = Layer.unwrap(

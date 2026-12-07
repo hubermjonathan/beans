@@ -17,7 +17,10 @@ export const containerName = (chatId: string) => `beans-chat-${chatId}`;
 export class Containers extends Context.Service<
   Containers,
   {
-    ensure(chatId: string): Effect.Effect<string, BeanFailed>;
+    ensure(chat: {
+      readonly id: string;
+      readonly beanId: string;
+    }): Effect.Effect<string, BeanFailed>;
     spawnClaude(chatId: string): (options: SpawnOptions) => SpawnedProcess;
   }
 >()("@beans/host/containers") {
@@ -98,23 +101,23 @@ export class Containers extends Context.Service<
       );
 
       return Containers.of({
-        ensure: Effect.fn("Containers.ensure")(function* (chatId: string) {
-          const name = containerName(chatId);
+        ensure: Effect.fn("Containers.ensure")(function* (chat) {
+          const name = containerName(chat.id);
           idleSince.delete(name);
-          yield* docker("start", name).pipe(
-            Effect.catch(() =>
-              docker(
-                "run",
-                "--detach",
-                "--init",
-                `--name=${name}`,
-                `--label=beans.chat=${chatId}`,
-                "--memory=1536m",
-                `--volume=${name}:${chatHome}`,
-                image,
-              ),
-            ),
-          );
+          if ((yield* docker("ps", "--quiet", "--filter", `name=^${name}$`)) === "") {
+            yield* docker("rm", "--force", name).pipe(Effect.ignore);
+            yield* docker(
+              "run",
+              "--detach",
+              "--init",
+              `--name=${name}`,
+              `--label=beans.chat=${chat.id}`,
+              "--memory=1536m",
+              `--volume=${name}:${chatHome}`,
+              `--volume=beans-bean-${chat.beanId}:${chatHome}/shared`,
+              image,
+            );
+          }
           return name;
         }),
         spawnClaude: (chatId) => (options) => {
