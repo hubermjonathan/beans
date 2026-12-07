@@ -84,12 +84,13 @@ export class Beans extends Context.Service<
             FROM week t
           ),
           overlaps AS (
-            SELECT a.id, SUM(b.cost) AS cost
+            SELECT a.id, SUM(b.cost) AS cost, COUNT(*) AS turns
             FROM week a JOIN week b ON b.started_at < a.ended_at AND b.ended_at > a.started_at
             GROUP BY a.id
           )
           SELECT COALESCE(SUM(
-            rises.rise * CASE WHEN overlaps.cost > 0 THEN t.cost / overlaps.cost ELSE 1 END
+            rises.rise
+              * CASE WHEN overlaps.cost > 0 THEN t.cost / overlaps.cost ELSE 1.0 / overlaps.turns END
           ), 0) AS share, (SELECT resets_at FROM latest) AS until
           FROM week t
           JOIN rises ON rises.id = t.id

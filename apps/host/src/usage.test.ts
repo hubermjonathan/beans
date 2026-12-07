@@ -79,4 +79,22 @@ describe("usage", () => {
       expect((yield* beans.share("steady")).share).toBeCloseTo(0.7);
     }).pipe(Effect.provide(TestChats)),
   );
+
+  it.effect("splits a rise evenly among overlapping turns that cost nothing", () =>
+    Effect.gen(function* () {
+      const beans = yield* Beans;
+      const sql = yield* SqlClient.SqlClient;
+      for (const name of ["free", "also-free"]) {
+        yield* beans.create({ name });
+        const chat = yield* beans.chat(name);
+        yield* sql`
+          INSERT INTO turns (chat_id, provider, started_at, ended_at, used_before, used_after, resets_at, cost)
+          VALUES (${chat.id}, 'claude', '2998-12-28T10:00:00.000Z', '2998-12-28T10:01:00.000Z',
+            36.8, 37, ${resets}, 0)
+        `;
+      }
+      expect((yield* beans.share("free")).share).toBeCloseTo(0.1);
+      expect((yield* beans.share("also-free")).share).toBeCloseTo(0.1);
+    }).pipe(Effect.provide(TestChats)),
+  );
 });
