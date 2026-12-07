@@ -66,6 +66,7 @@ export class Lifecycle extends Context.Service<
                 `;
                 yield* sql`DELETE FROM messages WHERE chat_id = ${chat.id}`;
                 yield* sql`DELETE FROM routines WHERE chat_id = ${chat.id}`;
+                yield* sql`DELETE FROM turns WHERE chat_id = ${chat.id}`;
                 yield* sql`DELETE FROM chats WHERE id = ${chat.id}`;
                 yield* sql`DELETE FROM beans WHERE id = ${chat.beanId}`;
               }),

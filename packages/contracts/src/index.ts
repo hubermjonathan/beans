@@ -32,6 +32,7 @@ const settings = {
   provider: Provider,
   model: Schema.NonEmptyString,
   effort: Effort,
+  cap: Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
 };
 
 const optionalSettings = Struct.map(settings, Schema.optionalKey);
@@ -60,7 +61,18 @@ const UsageWindow = Schema.NullOr(
 export class Usage extends Schema.Class<Usage>("Usage")({
   fiveHour: UsageWindow,
   sevenDay: UsageWindow,
+  share: Schema.Number,
+  cap: Schema.Number,
 }) {}
+
+export class BeanAsleep extends Schema.TaggedError<BeanAsleep>()("BeanAsleep", {
+  bean: Schema.String,
+  until: Schema.String,
+}) {
+  override get message() {
+    return `${this.bean} used its share of the weekly limit and is asleep until ${this.until}`;
+  }
+}
 
 export class BeanExists extends Schema.TaggedError<BeanExists>()("BeanExists", {
   bean: Schema.String,
@@ -184,7 +196,7 @@ export class BeansRpcs extends RpcGroup.make(
       queue: Schema.optionalKey(Schema.Boolean),
     },
     success: Schema.String,
-    error: BeanError,
+    error: Schema.Union([BeanNotFound, BeanFailed, BeanAsleep]),
   }).annotate(Operation, {
     cli: "chat send",
     description:

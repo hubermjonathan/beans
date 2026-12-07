@@ -1,12 +1,13 @@
 import {
   query,
   type Options,
+  type Query,
   type SDKMessage,
   type SDKUserMessage,
   type SpawnedProcess,
   type SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-import { type Bean, BeanFailed, Usage } from "@beans/contracts";
+import { type Bean, BeanFailed } from "@beans/contracts";
 import { type Cause, Effect, Option, Queue, Stream } from "effect";
 import { chatHome } from "./containers.ts";
 
@@ -43,11 +44,25 @@ const contextOf = (message: SDKMessage) => {
   );
 };
 
+const weekly = (session: Query) =>
+  Effect.tryPromise({
+    try: () =>
+      session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
+    catch: failure,
+  }).pipe(
+    Effect.map(({ rate_limits }) => {
+      const week = rate_limits?.seven_day;
+      const used = week?.utilization_precise ?? week?.utilization;
+      return used == null || !week?.resets_at ? null : { used, resetsAt: week.resets_at };
+    }),
+  );
+
 export const runTurn = Effect.fn("runTurn")(function* (
   spawn: Spawn,
   bean: Bean,
   resume: string | null,
   input: Queue.Queue<string, Cause.Done>,
+  first: string,
   record: (message: SDKMessage) => Effect.Effect<void>,
 ) {
   const prompts = Stream.fromQueue(input).pipe(
@@ -70,6 +85,10 @@ export const runTurn = Effect.fn("runTurn")(function* (
     ...(bean.effort === "default" ? {} : { effort: bean.effort }),
     ...(resume === null ? {} : { resume }),
   });
+  const before = yield* weekly(turn);
+  yield* Queue.offer(input, first);
+  let after = before;
+  let cost = 0;
   let contextTokens: number | undefined;
   const result = yield* Stream.fromAsyncIterable(turn, failure).pipe(
     Stream.tap(record),
@@ -79,7 +98,13 @@ export const runTurn = Effect.fn("runTurn")(function* (
       }),
     ),
     Stream.filter((message) => message.type === "result"),
-    Stream.tap(() => Queue.end(input)),
+    Stream.tap((result) =>
+      Effect.gen(function* () {
+        cost += result.total_cost_usd;
+        after = yield* weekly(turn);
+        yield* Queue.end(input);
+      }),
+    ),
     Stream.runLast,
   );
   if (Option.isNone(result)) {
@@ -89,7 +114,15 @@ export const runTurn = Effect.fn("runTurn")(function* (
   if (value.subtype !== "success") {
     return yield* new BeanFailed({ message: value.errors.join("; ") || value.subtype });
   }
-  return { sessionId: value.session_id, reply: value.result, contextTokens };
+  return {
+    sessionId: value.session_id,
+    reply: value.result,
+    contextTokens,
+    usage:
+      before && after
+        ? { before: before.used, after: after.used, resetsAt: after.resetsAt, cost }
+        : null,
+  };
 }, Effect.scoped);
 
 const waitForever: AsyncIterable<SDKUserMessage> = {
@@ -107,8 +140,8 @@ export const readUsage = Effect.fn("readUsage")(function* (spawn: Spawn) {
       probe.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
     catch: failure,
   });
-  return new Usage({
+  return {
     fiveHour: usageWindow(usage.rate_limits?.five_hour),
     sevenDay: usageWindow(usage.rate_limits?.seven_day),
-  });
+  };
 }, Effect.scoped);

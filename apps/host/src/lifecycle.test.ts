@@ -30,6 +30,11 @@ describe("Lifecycle", () => {
       yield* beans.create({ name: "budget", color: "lime" });
       const chat = yield* beans.chat("budget");
       yield* sql`INSERT INTO messages (chat_id, role, text) VALUES (${chat.id}, 'user', 'hello')`;
+      yield* sql`
+        INSERT INTO turns (chat_id, started_at, ended_at, used_before, used_after, resets_at, cost_usd)
+        VALUES (${chat.id}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:01:00.000Z', 1, 2,
+          '2026-01-08T00:00:00.000Z', 0.1)
+      `;
       const { archive } = yield* lifecycle.remove("budget");
       expect(yield* fs.readFileString(`${archive}/bean.json`)).toContain('"color": "lime"');
       expect(yield* fs.readFileString(`${archive}/chats/${chat.id}/messages.json`)).toContain(
