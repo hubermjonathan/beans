@@ -102,7 +102,7 @@ export const runTurn = Effect.fn("runTurn")(function* (
     Stream.filter((message) => message.type === "result"),
     Stream.tap(() =>
       Effect.gen(function* () {
-        after = yield* weekly(turn);
+        after = (yield* weekly(turn)) ?? after;
         yield* Queue.end(input);
       }),
     ),
@@ -125,7 +125,7 @@ export const runTurn = Effect.fn("runTurn")(function* (
             before: before.used,
             after: after.used,
             resetsAt: after.resetsAt,
-            cost: after.spent - before.spent,
+            cost: value.total_cost_usd - before.spent,
           }
         : null,
   };
