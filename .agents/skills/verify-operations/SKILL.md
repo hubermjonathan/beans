@@ -22,4 +22,4 @@ An operation reaches the host three ways: the CLI command and the MCP tool that 
 
 - A bad CLI value prints the command's full help before the error. Read to the end of the output.
 - An MCP input schema drops every check and description, such as a name's pattern. Prove that the host rejects a bad value with a call, not by reading the schema.
-- `parameter` in `operations.ts` picks each field's CLI form from its schema. A field of a type no operation used before needs its CLI form checked.
+- `parameter` in `operations.ts` picks each field's CLI form from its schema. A field of a type no operation used before needs its CLI form checked. `--cap` failed this way while number fields were string flags.
