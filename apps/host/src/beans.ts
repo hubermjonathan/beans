@@ -83,16 +83,24 @@ export class Beans extends Context.Service<
               AND turns.started_at >= strftime('%Y-%m-%dT%H:%M:%fZ', latest.resets_at, '-7 days')
               AND latest.resets_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
           ),
+          rises AS (
+            SELECT t.id, MAX(0, t.used_after - MAX(t.used_before, COALESCE(
+              (SELECT MAX(p.used_after) FROM week p WHERE p.ended_at <= t.started_at),
+              t.used_before
+            ))) AS rise
+            FROM week t
+          ),
           overlaps AS (
             SELECT a.id, SUM(b.cost) AS cost
             FROM week a JOIN week b ON b.started_at < a.ended_at AND b.ended_at > a.started_at
             GROUP BY a.id
           )
           SELECT COALESCE(SUM(
-            MAX(0, t.used_after - t.used_before)
-              * CASE WHEN overlaps.cost > 0 THEN t.cost / overlaps.cost ELSE 1 END
+            rises.rise * CASE WHEN overlaps.cost > 0 THEN t.cost / overlaps.cost ELSE 1 END
           ), 0) AS share, (SELECT resets_at FROM latest) AS until
-          FROM week t JOIN overlaps ON overlaps.id = t.id
+          FROM week t
+          JOIN rises ON rises.id = t.id
+          JOIN overlaps ON overlaps.id = t.id
           WHERE t.chat_id IN (SELECT id FROM chats WHERE bean = ${bean})
         `.pipe(
           Effect.map(([row]) => row!),
