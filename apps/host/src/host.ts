@@ -18,12 +18,14 @@ import { hostPort } from "./config.ts";
 import { Containers } from "./containers.ts";
 import { Database } from "./db.ts";
 import { Devices } from "./devices.ts";
+import { Routines } from "./routines.ts";
 
 const Handlers = BeansRpcs.toLayer(
   Effect.gen(function* () {
     const beans = yield* Beans;
     const devices = yield* Devices;
     const chats = yield* Chats;
+    const routines = yield* Routines;
     return {
       CreateBean: (input) => beans.create(input),
       UpdateBean: (input) => beans.update(input),
@@ -34,6 +36,9 @@ const Handlers = BeansRpcs.toLayer(
       CreatePairingCode: () => devices.createCode,
       ListDevices: () => devices.list,
       RemoveDevice: ({ id }) => devices.remove(id),
+      CreateRoutine: ({ bean, schedule, prompt }) => routines.create(bean, schedule, prompt),
+      ListRoutines: ({ bean }) => routines.list(bean),
+      DeleteRoutine: ({ id }) => routines.remove(id),
     };
   }),
 );
@@ -70,6 +75,7 @@ export const Host = HttpRouter.serve(
   Layer.mergeAll(RpcServer.layerHttp({ group: BeansRpcs, path: "/rpc" }), Pair),
 ).pipe(
   Layer.provide([Handlers, Authenticate, RpcSerialization.layerJson]),
+  Layer.provide(Routines.layer),
   Layer.provide(Chats.layer),
   Layer.provide([Beans.layer, Devices.layer]),
   Layer.provide([Containers.layer, Database]),

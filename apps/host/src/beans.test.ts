@@ -4,16 +4,8 @@ import { BeanExists, BeanNotFound } from "@beans/contracts";
 import { Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Beans } from "./beans.ts";
-import { containerName, Containers } from "./containers.ts";
 import { Database } from "./db.ts";
-import { TestHome } from "./testing.ts";
-
-const NoContainers = Layer.succeed(Containers)({
-  ensure: (chat) => Effect.succeed(containerName(chat.id)),
-  spawnClaude: () => {
-    throw new Error("Unit tests don't run claude");
-  },
-});
+import { NoContainers, TestHome } from "./testing.ts";
 
 const TestBeans = Beans.layer.pipe(
   Layer.provide([Database, NoContainers, SecureRandom.layerWebCrypto]),
